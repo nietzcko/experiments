@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Camera coffee scale</title>
+<meta name="claude:search" content="A smart coffee scale made from an ordinary kitchen scale: the phone camera reads the seven-segment digits and the page tracks weight, flow rate and brew time. A person taps the weight in the picture and the page follows it while the phone moves, or frames it by hand, uses the live camera, a recorded video or a built-in demo, sets a dose and ratio, and exports the brew as CSV. Cherry red readout band under a camera view, with weight and flow charts below. Similar to Acaia or Beanconqueror brew graphs, using OCR in place of Bluetooth.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0a0d);--ink:light-dark(#2a0a10,#ffe9e5);--soft:light-dark(#76505a,#d3a6a6);--line:light-dark(#efd9d6,#47232a);--tint:light-dark(#ffeae6,#33141a);--cherry:light-dark(#b0122f,#8f0f27);--mark:light-dark(#b0122f,#ff7d86);--goal:light-dark(#2a0a10,#ffe9e5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big,.fig b{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:32px}h2{font-size:22px}p{margin:0}
+[hidden]{display:none!important}
+header,section{padding-inline:max(16px,calc((100vw - 1180px)/2))}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:16px 14px}
+button,.file,select,input[type=number]{font:500 16px/1 Barlow,system-ui,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 16px}
+button,.file{cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+:focus-visible,.file:focus-within{outline:3px solid var(--mark);outline-offset:2px}
+.src{display:flex;gap:8px;flex-wrap:wrap}.src [aria-pressed=true],.src .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+main{display:block}
+#top{background:var(--cherry);color:#fff;padding-inline:0}
+.wrap{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+#stage{position:relative;aspect-ratio:4/3;overflow:hidden;background:#12060a;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage video,#stage>canvas{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none}
+#tools{display:grid;grid-template-columns:1fr 72px 72px;gap:8px;padding:10px 16px;background:#12060a}#tools button{background:transparent;color:#fff;border-color:#ffffff70;padding:0 14px}#tools button:disabled{opacity:.4}#tools [aria-pressed=true]{background:#fff;color:#12060a}#tools .z{padding:0;font-size:26px}
+#ov{position:absolute;inset:0;width:100%;height:100%}
+#ov .q{fill:transparent;stroke:#fff;stroke-width:2.5;cursor:move;touch-action:none}
+#ov.follow .q{stroke-width:3;pointer-events:none;stroke-linejoin:round}#ov.follow .h,#ov.follow .k,#ov.none *{display:none}#ov.gone .q{stroke-dasharray:6 6;opacity:.7}
+#ov .shade{fill:#12060a;fill-opacity:.25;pointer-events:none}
+#ov .h{fill:transparent;touch-action:none;cursor:grab}#ov .k{fill:#fff;stroke:#b0122f;stroke-width:3;pointer-events:none}
+#msg{position:absolute;inset:12px 12px auto;background:#12060ae0;color:#fff;border-radius:8px;padding:10px 14px;font-size:15px;line-height:1.4}
+#out{padding:clamp(16px,2.4vw,32px);display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+.big{font-size:clamp(76px,11vw,136px);font-variant-numeric:tabular-nums;line-height:.9;white-space:nowrap}.big small{font-size:.36em;font-weight:500;margin-left:.12em}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fig b{display:block;font-size:32px;font-variant-numeric:tabular-nums}.fig span{font-size:15px;color:#ffdcd8}
+#goalbar{height:8px;border-radius:4px;background:#ffffff38;overflow:hidden}#goalbar i{display:block;height:100%;width:0;background:#fff}
+.acts{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px}
+.acts button{background:transparent;border-color:#ffffff80;color:#fff;padding:0 8px}.acts #go{background:#fff;color:#8f0f27;border-color:#fff;font-weight:600}
+#top :focus-visible{outline-color:#fff}
+#see{display:flex;gap:14px;align-items:center;font-size:15px;color:#ffdcd8}
+#see canvas{height:44px;max-width:55%;border-radius:4px;background:#fff;flex:none}
+#set{background:var(--tint);padding-block:14px}
+#set>div{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end}
+#set label{display:grid;gap:4px;font-size:15px;line-height:20px}#set input[type=number]{width:96px}#set select{padding-right:8px}
+#set .c{display:flex;align-items:center;gap:8px;min-height:44px}#set .c input{width:22px;height:22px;accent-color:var(--mark)}
+#charts{padding-block:26px 20px}
+.ch{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline;margin-bottom:6px}.ch span{color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+#charts svg{display:block;width:100%;touch-action:pan-y}#wt{height:clamp(200px,30vw,300px)}#fl{height:130px;margin-bottom:14px}
+svg text{fill:var(--soft);font:14px Barlow,system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.row p{color:var(--soft);font-size:15px}
+#help{padding-block:22px 40px;border-top:1px solid var(--line)}
+#help ul{margin:10px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px 32px}#help b{display:block}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}#out{gap:12px}.figs b{font-size:28px}h1{font-size:28px}header{padding-block:12px}.src{width:100%}.src>*{flex:1;padding:0 8px;white-space:nowrap}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Camera coffee scale</h1>
+  <div class="src" role="group" aria-label="What to read from">
+    <button id="cam" aria-pressed="false">Live camera</button>
+    <label class="file" id="fileL">Use a video<input id="file" type="file" accept="video/*"></label>
+    <button id="demo" aria-pressed="true">Demo</button>
+  </div>
+</header>
+<main>
+<section id="top"><div class="wrap">
+  <div><div id="stage">
+    <canvas id="sim" width="960" height="720"></canvas>
+    <video id="vid" muted playsinline hidden></video>
+    <svg id="ov" aria-label="Frame around the scale display"></svg>
+    <p id="msg" role="status">Demo scale, swaying like a phone in your hand. The frame follows the number.</p>
+  </div>
+  <div id="tools"><button id="hand" aria-pressed="false">Adjust by hand</button><button class="z" id="zout" aria-label="Zoom out">−</button><button class="z" id="zin" aria-label="Zoom in">+</button></div></div>
+  <div id="out">
+    <div class="big"><span id="w">–</span><small>g</small></div>
+    <div class="figs">
+      <div class="fig"><b id="time">0:00</b><span>Brew time</span></div>
+      <div class="fig"><b id="flow">0.0</b><span>Flow, g/s</span></div>
+      <div class="fig"><b id="left">–</b><span id="leftL">To target, g</span></div>
+    </div>
+    <div id="goalbar"><i></i></div>
+    <div id="see"><canvas id="bin" width="160" height="80" aria-hidden="true"></canvas><span id="stat">Looking for digits</span></div>
+    <div class="acts"><button id="go">Start</button><button id="zero">Zero</button><button id="reset">Reset</button></div>
+  </div>
+</div></section>
+<section id="set"><div>
+  <label for="dose">Coffee, g<input id="dose" type="number" inputmode="decimal" min="1" step="0.1" value="18"></label>
+  <label for="ratio">Water per gram<input id="ratio" type="number" inputmode="decimal" min="1" step="0.1" value="16"></label>
+  <label for="dec">Decimals on display<select id="dec"><option value="auto">Detect</option><option value="0">None (125)</option><option value="1">One (12.5)</option><option value="2">Two (1.25)</option></select></label>
+  <label for="sign">Digits<select id="sign"><option value="light">Light on dark</option><option value="dark">Dark on light</option><option value="auto">Detect</option></select></label>
+  <label class="c" for="auto"><input id="auto" type="checkbox" checked>Start when pouring begins</label>
+  <label class="c" for="beep"><input id="beep" type="checkbox">Beep at target</label>
+</div></section>
+<section id="charts">
+  <div class="ch"><h2>Weight, g</h2><span id="tip"></span></div>
+  <svg id="wt" role="img" aria-label="Weight over brew time"></svg>
+  <div class="ch"><h2>Flow, g/s</h2></div>
+  <svg id="fl" role="img" aria-label="Flow rate over brew time"></svg>
+  <div class="row"><button id="copy">Copy CSV</button><button id="save" hidden>Save CSV</button><p id="note" role="status"></p></div>
+</section>
+<section id="help">
+  <h2>Getting a steady reading</h2>
+  <ul>
+    <li><b>Tap the weight</b>The frame snaps to the number and follows it while you hold the phone. Pinch to zoom in first if the digits are small.</li>
+    <li><b>If it lets go</b>Point back at the scale and it usually catches on again. If not, tap the number once more.</li>
+    <li><b>Check the black and white strip</b>It shows what the reader sees. Clean, separate digits there mean a good reading.</li>
+    <li><b>If the number will not lock</b>Tilt the phone to clear reflections, or move closer. Adjust by hand lets you place the four corners yourself.</li>
+  </ul>
+</section>
+</main>
+<script>
+/* Seven-segment display reader.
+   read(img, w, h) takes RGBA pixels of a straightened crop around the digits and
+   returns {ok, digits, dots, neg, conf, bin, boxes}. No dependencies, no network. */
+const SegReader = (() => {
+  // Segment order: a top, b top right, c bottom right, d bottom, e bottom left, f top left, g middle.
+  const PATTERNS = [
+    ['0', '1111110'], ['1', '0110000'], ['2', '1101101'], ['3', '1111001'], ['4', '0110011'],
+    ['5', '1011011'], ['6', '1011111'], ['6', '0011111'], ['7', '1110000'], ['7', '1110010'],
+    ['8', '1111111'], ['9', '1111011'], ['9', '1110011'],
+  ].map(([d, p]) => [d, [...p].map(Number)]);
+  const SHEARS = Array.from({ length: 23 }, (_, i) => i * .025 - .25);
+
+  function otsu(values, lo, hi) {
+    const n = 128, hist = new Float64Array(n), k = (n - 1) / (hi - lo || 1);
+    let sum = 0;
+    for (const v of values) { const b = ((v - lo) * k) | 0; hist[b]++; sum += b; }
+    let wB = 0, sB = 0, best = -1, first = 0, last = 0;
+    const N = values.length;
+    for (let i = 0; i < n - 1; i++) {
+      wB += hist[i]; sB += i * hist[i];
+      if (!wB || wB === N) continue;
+      const d = sB / wB - (sum - sB) / (N - wB), v = wB * (N - wB) * d * d;
+      if (v > best * 1.000001) { best = v; first = last = i; } else if (v >= best * .999999) last = i;
+    }
+    return { t: lo + ((first + last) / 2 + 1) / k, score: best / (N * N) / (k * k) };
+  }
+
+  // Colour channels, clearest separation first. A glowing blue digit is a smudge in blue but crisp in red.
+  function channels(px, n) {
+    return [0, 1, 2].map(c => {
+      const g = new Float32Array(n);
+      for (let i = 0; i < n; i++) g[i] = px[i * 4 + c];
+      return { c, g, s: otsu(g, 0, 255).score };
+    }).sort((a, b) => b.s - a.s);
+  }
+
+  // Remove slow brightness changes such as shadows and reflections, then even out the contrast.
+  function flatten(g, w, h, reach) {
+    const r = Math.round(h * reach), S = w + 1;
+    const mean = f => {
+      const I = new Float64Array(S * (h + 1)), out = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += f(y * w + x); I[(y + 1) * S + x + 1] = I[y * S + x + 1] + row; } }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+        out[y * w + x] = (I[y1 * S + x1] - I[y0 * S + x1] - I[y1 * S + x0] + I[y0 * S + x0]) / ((x1 - x0) * (y1 - y0));
+      }
+      return out;
+    };
+    const m = mean(i => g[i]), v = mean(i => (g[i] - m[i]) ** 2);
+    let all = 0; for (const e of v) all += e;
+    all = Math.sqrt(all / (w * h));
+    const d = new Float32Array(w * h), out = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) d[i] = (g[i] - m[i]) * all * 1.7 / (Math.sqrt(v[i]) + all * .7);
+    // Light 3 by 3 smoothing against camera noise.
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += d[Math.min(h - 1, Math.max(0, y + dy)) * w + Math.min(w - 1, Math.max(0, x + dx))];
+      out[y * w + x] = s / 9;
+    }
+    return { out, raw: m.map((e, i) => g[i] - e) };
+  }
+
+  function components(bin, w, h) {
+    const lab = new Int32Array(w * h), list = [], stack = [];
+    for (let i = 0; i < w * h; i++) {
+      if (!bin[i] || lab[i]) continue;
+      const c = { id: list.length + 1, px: [], x0: w, x1: 0, y0: h, y1: 0 };
+      stack.push(i); lab[i] = c.id;
+      while (stack.length) {
+        const p = stack.pop(), x = p % w, y = (p / w) | 0;
+        c.px.push(p);
+        if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x; if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const X = x + dx, Y = y + dy, q = Y * w + X;
+          if (X >= 0 && Y >= 0 && X < w && Y < h && bin[q] && !lab[q]) { lab[q] = c.id; stack.push(q); }
+        }
+      }
+      c.w = c.x1 - c.x0 + 1; c.h = c.y1 - c.y0 + 1;
+      list.push(c);
+    }
+    return list;
+  }
+
+  // Runs of non-empty columns after undoing the slant, looking only at rows up to yMax.
+  function columns(comps, w, h, shear, yMax = h) {
+    const pad = Math.ceil(h * .25), W = w + pad * 2, col = new Int32Array(W), top = new Int32Array(W).fill(h), bot = new Int32Array(W).fill(-1);
+    for (const c of comps) for (const p of c.px) {
+      const y = (p / w) | 0, x = Math.round(p % w + pad - shear * (h / 2 - y));
+      if (x < 0 || x >= W || y > yMax) continue;
+      col[x]++; if (y < top[x]) top[x] = y; if (y > bot[x]) bot[x] = y;
+    }
+    const runs = []; let r = null;
+    for (let x = 0; x <= W; x++) {
+      if (x < W && col[x] > 0) {
+        r ??= { x0: x, y0: h, y1: 0 };
+        r.x1 = x; r.y0 = Math.min(r.y0, top[x]); r.y1 = Math.max(r.y1, bot[x]);
+      } else if (r) { runs.push(r); r = null; }
+    }
+    return { runs, col, pad, shear, sharp: col.reduce((s, v) => s + v * v, 0) };
+  }
+
+  function classify(at, tone, b) {
+    const w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1;
+    const horiz = (at, ya, yb, xb = .68) => {
+      let best = -1e9, prev = -1e9;
+      for (let y = Math.floor(b.y0 + ya * h); y < b.y0 + yb * h; y++) {
+        let s = 0, n = 0;
+        for (let x = Math.round(b.x0 + (xb - .36) * w); x <= b.x0 + xb * w; x++) { s += at(x, y); n++; }
+        s /= n || 1; best = Math.max(best, (s + prev) / 2); prev = s;
+      }
+      return best;
+    };
+    const vert = (at, xa, xb, ya, yb) => {
+      let best = -1e9, prev = -1e9;
+      for (let x = Math.floor(b.x0 + xa * w); x < b.x0 + xb * w; x++) {
+        let s = 0, n = 0;
+        for (let y = Math.round(b.y0 + ya * h); y <= b.y0 + yb * h; y++) { s += at(x, y); n++; }
+        s /= n || 1; best = Math.max(best, (s + prev) / 2); prev = s;
+      }
+      return best;
+    };
+    const scan = at => [horiz(at, 0, .2), vert(at, .68, 1, .2, .4), vert(at, .68, 1, .6, .8), horiz(at, .8, 1, .6), vert(at, 0, .32, .6, .8), vert(at, 0, .32, .2, .4), horiz(at, .39, .61)];
+    // The two gaps inside a digit must be dark, otherwise this is a smudge and not an 8.
+    const hole = (at, ya, yb) => {
+      let s = 0, n = 0;
+      for (let y = Math.round(b.y0 + ya * h); y <= b.y0 + yb * h; y++) for (let x = Math.round(b.x0 + .42 * w); x <= b.x0 + .58 * w; x++) { s += at(x, y); n++; }
+      return s / (n || 1);
+    };
+    const filled = Math.max(hole(at, .27, .33), hole(at, .67, .73));
+    // Judge each segment twice: is it inside the black shape, and is it a ridge brighter than the gap next to it?
+    // The second survives glow that has flooded the gaps.
+    const up = hole(tone, .25, .34), low = hole(tone, .66, .75), near = [up, up, low, low, low, up, Math.max(up, low)];
+    const rise = scan(tone).map((e, i) => e - near[i]), top = [...rise].sort((a, b) => b - a), full = (top[0] + top[1]) / 2 || 1;
+    const v = scan(at).map((e, i) => .45 * e + .55 * Math.max(0, Math.min(1, rise[i] / full * (i === 6 ? 2.8 : 1.9) - .15)));
+    let best = [9, '?'], second = 9;
+    for (const [d, p] of PATTERNS) {
+      const e = p.reduce((s, q, i) => s + Math.abs(q - v[i]), 0);
+      if (e < best[0]) { if (best[1] !== d) second = best[0]; best = [e, d]; } else if (d !== best[1] && e < second) second = e;
+    }
+    return { d: best[1], conf: Math.max(0, Math.min(1, (second - best[0]))) * Math.max(0, 1 - best[0] / 2.5) * (1 - .5 * filled) };
+  }
+
+  function parse({ out: flat, raw }, w, h, sign, lift = 0) {
+    const n = w * h, v = new Float32Array(n);
+    let lo = 1e9, hi = -1e9;
+    for (let i = 0; i < n; i++) { v[i] = flat[i] * sign; if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i]; }
+    let { t } = otsu(v, lo, hi);
+    t += (hi - t) * lift;
+    const bin = new Uint8Array(n);
+    let on = 0, sOn = 0, sOff = 0;
+    for (let i = 0; i < n; i++) if (v[i] > t) { bin[i] = 1; on++; sOn += v[i]; } else sOff += v[i];
+    const fail = why => ({ ok: false, why, conf: 0, digits: '', bin, boxes: [] });
+    if (sOn / (on || 1) - sOff / (n - on || 1) < 14) return fail('contrast');
+    // Digits never fill the rim of the box; if it is lit, light and dark are the wrong way round.
+    // A second look a little further in tells that apart from a dark bezel around the display.
+    const ring = m => {
+      let s = 0;
+      for (let x = m; x < w - m; x++) s += bin[m * w + x] + bin[(h - 1 - m) * w + x];
+      for (let y = m; y < h - m; y++) s += bin[y * w + m] + bin[y * w + w - 1 - m];
+      return s / (2 * (w + h - 4 * m));
+    };
+    if (ring(1) > .45 && ring(Math.round(h * .14)) > .45) return fail('inverted');
+
+    let swallowed = false;
+    let comps = components(bin, w, h).filter(c => {
+      const edgeY = c.y0 === 0 || c.y1 === h - 1, edgeX = c.x0 === 0 || c.x1 === w - 1;
+      const frame = (edgeY && c.w > w * .35 && c.w > h) || (edgeX && c.h > h * .85) || (edgeX && edgeY) || (edgeY && c.h < h * .12) || (edgeX && c.w < h * .06);
+      // A corner shadow can swallow a digit; bezel only runs along the sides.
+      if (frame) {
+        let inside = 0;
+        for (const p of c.px) { const x = p % w, y = (p / w) | 0; if (y > h * .4 && y < h * .7 && x > h * .2 && x < w - h * .2) inside++; }
+        if (inside > h * h * .008) swallowed = true;
+      }
+      return !frame && c.px.length > h * h * .002;
+    });
+    if (!comps.length) return fail('empty');
+    // Unlit LCD segments leave faint ghosts. Drop anything much weaker than the real digits.
+    for (const c of comps) c.ink = c.px.reduce((s, p) => s + raw[p] * sign, 0) / c.px.length;
+    const area = comps.reduce((s, c) => s + c.px.length, 0);
+    let seen = 0, strong = 0;
+    for (const c of [...comps].sort((a, b) => b.ink - a.ink)) { seen += c.px.length; strong = c.ink; if (seen > area * .3) break; }
+    comps = comps.filter(c => c.ink > strong * .42);
+    bin.fill(0);
+    for (const c of comps) for (const p of c.px) bin[p] = 1;
+
+    // The right slant is the one that stacks the upright strokes into the sharpest columns.
+    const best = cs => SHEARS.map(s => columns(cs, w, h, s)).reduce((a, b) => b.sharp > a.sharp ? b : a);
+    let g = best(comps);
+    let D = Math.max(...g.runs.map(r => r.y1 - r.y0 + 1));
+    if (D < h * .3) return fail('small');
+    const main = g.runs.filter(r => r.y1 - r.y0 + 1 > D * .8);
+    const mid = a => a.sort((p, q) => p - q)[a.length >> 1];
+    const top = mid(main.map(r => r.y0)), base = mid(main.map(r => r.y1));
+    D = base - top + 1;
+
+    // Leave decimal points out of the slant estimate, then group digits by everything above the
+    // bottom fifth, because a blurred point often fuses with the digits beside it.
+    const isDot = c => c.h < D * .25 && c.w < D * .27 && c.w < c.h * 2 && c.h < c.w * 2 && c.y0 > base - D * .3;
+    const body = comps.filter(c => !isDot(c));
+    if (!body.length) return fail('empty');
+    const cut = Math.round(top + D * .74);
+    g = columns(body, w, h, best(body).shear, cut);
+    const { pad, shear, col } = g;
+
+    const at = (x, y) => {
+      const X = Math.round(x - pad + shear * (h / 2 - y));
+      return X < 0 || X >= w || y < 0 || y >= h ? 0 : bin[y * w + X];
+    };
+    let neg = false, boxes = [];
+    for (const r of g.runs) {
+      const rw = r.x1 - r.x0 + 1, rh = r.y1 - r.y0 + 1, cy = (r.y0 + r.y1) / 2;
+      if (rh > D * .62 && r.y0 < top + D * .2) {
+        const k = rw > D * .8 ? Math.max(2, Math.round(rw / (D * .66))) : 1;
+        let from = r.x0;
+        for (let i = 1; i <= k; i++) {
+          let end = r.x1;
+          if (i < k) {
+            const c = Math.round(r.x0 + rw * i / k); end = c;
+            const reach = k === 2 ? rw / 2 - D * .1 : D * .15;
+            for (let x = Math.round(c - reach); x <= c + reach; x++) if (col[x] < col[end]) end = x;
+          }
+          const y0 = Math.abs(r.y0 - top) < D * .15 ? r.y0 : top;
+          let y1 = Math.round(base + D * .1);
+          const lit = y => { for (let x = from; x <= end; x++) if (at(x, y)) return true; return false; };
+          while (y1 > base - D * .12 && !lit(y1)) y1--;
+          boxes.push({ x0: from, x1: end, y0, y1 }); from = end + 1;
+        }
+      } else if (!boxes.length && rh < D * .25 && rw > D * .2 && rw < D * .75 && Math.abs(cy - (top + base) / 2) < D * .15) neg = true;
+    }
+    if (!boxes.length) return fail('empty');
+    const tone = (x, y) => {
+      const X = Math.round(x - pad + shear * (h / 2 - y));
+      return X < 0 || X >= w || y < 0 || y >= h ? 0 : raw[y * w + X] * sign;
+    };
+    let conf = 1, digits = '';
+    for (const b of boxes) {
+      const bw = b.x1 - b.x0 + 1;
+      let r;
+      if (bw < D * .34) {
+        let lit = 0; for (let y = top; y <= base; y++) { let s = 0; for (let x = b.x0; x <= b.x1; x++) s |= at(x, y); lit += s; }
+        r = { d: '1', conf: lit / D > .7 ? .9 : .2 };
+      } else r = classify(at, tone, b);
+      digits += r.d; conf = Math.min(conf, r.conf);
+      b.d = r.d; b.px = b.x0 - pad; b.pw = bw;
+    }
+    // Number of digits to the right of the decimal point; null when no point was seen.
+    // The point shows up as ink at the foot of a gap between two digits.
+    let dec = null, most = D * D * .006;
+    for (let i = 0; i < boxes.length - 1; i++) {
+      let ink = 0;
+      const m = D * .035;
+      for (let x = Math.ceil(boxes[i].x1 + m); x < boxes[i + 1].x0 - m; x++) for (let y = cut + 1; y <= base + D * .06; y++) ink += at(x, y);
+      if (ink > most) { most = ink; dec = boxes.length - 1 - i; }
+    }
+    if (digits.length > 6 || swallowed) conf *= .2;
+    return { ok: conf > .25, why: conf > .25 ? '' : swallowed ? 'shadow' : 'unsure', digits, dec, neg, conf, bin, boxes, sign };
+  }
+
+  /* Try several ways of turning the crop into black and white and let them vote: each colour channel,
+     normal and stricter cut-offs, and a tighter background estimate that undoes glow.
+     memo keeps the recipe that worked last, so steady reading costs a single pass.
+     sign: 1 for light digits on dark, -1 for dark on light, 0 to try both. */
+  function read(px, w, h, sign, memo = {}) {
+    const chans = channels(px, w * h), flats = {};
+    const flat = (c, reach) => flats[c + '-' + reach] ??= flatten(chans.find(e => e.c === c).g, w, h, reach);
+    const run = k => ({ ...parse(flat(k.c, k.reach), w, h, k.sign, k.lift), k });
+    if (memo.k && (!sign || memo.k.sign === sign)) { const r = run(memo.k); if (r.conf > .7) return r; }
+    const all = [], main = chans.filter(e => e.s > chans[0].s * .08);
+    const pass = (reach, lifts, signs) => { for (const e of main) for (const lift of lifts) for (const sg of signs) all.push(run({ c: e.c, reach, lift, sign: sg })); };
+    pass(.55, [0], sign ? [sign] : [-1, 1]);
+    let top = all.reduce((a, b) => b.conf > a.conf ? b : a);
+    if (top.conf < .85) { const sg = sign ? [sign] : [top.k.sign]; pass(.55, [.25, .45], sg); pass(.2, [0, .25], sg); }
+    const votes = {};
+    for (const r of all) if (r.conf > .1) { const id = (r.neg ? '-' : '') + r.digits; votes[id] = (votes[id] || 0) + r.conf; }
+    const id = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0];
+    if (id === undefined) return top.why === 'inverted' ? all.find(r => r.why !== 'inverted') || top : top;
+    const win = all.filter(r => (r.neg ? '-' : '') + r.digits === id).sort((a, b) => b.conf - a.conf);
+    const res = { ...win[0] };
+    // Half-hearted wins over a strong rival are not to be trusted.
+    const rival = Math.max(0, ...Object.keys(votes).filter(k => k !== id).map(k => votes[k]));
+    res.conf *= 1 - .6 * rival / votes[id];
+    if (all.filter(r => r.why === 'shadow').length > all.length / 3) res.conf *= .5;
+    res.dec = win.find(r => r.dec !== null)?.dec ?? null;
+    res.ok = res.conf > .25;
+    if (!res.ok) res.why ||= 'unsure';
+    if (res.conf > .6) memo.k = res.k;
+    return res;
+  }
+
+  // Projective map from the unit square to four corners (tl, tr, br, bl).
+  function homography(q) {
+    const [a, b, c, d] = q, sx = a.x - b.x + c.x - d.x, sy = a.y - b.y + c.y - d.y;
+    const dx1 = b.x - c.x, dx2 = d.x - c.x, dy1 = b.y - c.y, dy2 = d.y - c.y, den = dx1 * dy2 - dx2 * dy1 || 1e-9;
+    const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
+    return (u, v) => {
+      const k = g * u + h * v + 1;
+      return [((b.x - a.x + g * b.x) * u + (d.x - a.x + h * d.x) * v + a.x) / k, ((b.y - a.y + g * b.y) * u + (d.y - a.y + h * d.y) * v + a.y) / k];
+    };
+  }
+
+  const work = document.createElement('canvas'), wc = work.getContext('2d', { willReadFrequently: true });
+  // Straighten the area inside corners q (in source pixels) to an 80 px high strip.
+  function grab(src, sw, sh, q) {
+    const len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const H = 80, qw = (len(q[0], q[1]) + len(q[3], q[2])) / 2, qh = (len(q[0], q[3]) + len(q[1], q[2])) / 2;
+    const W = Math.max(60, Math.min(420, Math.round(H * qw / (qh || 1))));
+    const xs = q.map(p => p.x), ys = q.map(p => p.y);
+    const x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys)), x1 = Math.min(sw, Math.max(...xs)), y1 = Math.min(sh, Math.max(...ys));
+    const k = Math.min(1, 110 / qh), cw = Math.max(2, Math.round((x1 - x0) * k)), ch = Math.max(2, Math.round((y1 - y0) * k));
+    work.width = cw; work.height = ch;
+    wc.imageSmoothingQuality = 'high';
+    wc.drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, cw, ch);
+    const s = wc.getImageData(0, 0, cw, ch).data, out = new Uint8ClampedArray(W * H * 4);
+    const map = homography(q.map(p => ({ x: (p.x - x0) * cw / (x1 - x0), y: (p.y - y0) * ch / (y1 - y0) })));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let [X, Y] = map((x + .5) / W, (y + .5) / H);
+      X = Math.max(0, Math.min(cw - 1.001, X - .5)); Y = Math.max(0, Math.min(ch - 1.001, Y - .5));
+      const xi = X | 0, yi = Y | 0, fx = X - xi, fy = Y - yi, i = (yi * cw + xi) * 4, j = i + cw * 4, o = (y * W + x) * 4;
+      for (let c = 0; c < 3; c++) out[o + c] = (s[i + c] * (1 - fx) + s[i + 4 + c] * fx) * (1 - fy) + (s[j + c] * (1 - fx) + s[j + 4 + c] * fx) * fy;
+      out[o + 3] = 255;
+    }
+    return { px: out, w: W, h: H };
+  }
+
+  /* ---- finding the number ----
+     A box is {x, y, H, W, a}: centre, digit height, width and tilt, all in source pixels. */
+  const find = document.createElement('canvas'), fc = find.getContext('2d', { willReadFrequently: true });
+
+  // Look for a row of digits about H tall near (x, y). near: how far, in digit heights, its edge may be from the point.
+  function cluster(src, sw, sh, x, y, H, sign, near, last) {
+    const U = 20, k = U / H, hw = Math.max(5.5, last ? last.W / H / 2 + 3.5 : 0) * H, hh = 3.2 * H;
+    const x0 = Math.max(0, x - hw), y0 = Math.max(0, y - hh), x1 = Math.min(sw, x + hw), y1 = Math.min(sh, y + hh);
+    const w = Math.round((x1 - x0) * k), h = Math.round((y1 - y0) * k);
+    if (w < U || h < U) return null;
+    find.width = w; find.height = h; fc.imageSmoothingQuality = 'high';
+    fc.drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, w, h);
+    const px = fc.getImageData(0, 0, w, h).data, n = w * h, v = new Float32Array(n);
+    for (let i = 0; i < n; i++) v[i] = Math.max(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]) * sign;
+    // Cut-off halfway between the brightest and the typical level around the expected place.
+    const tx = (x - x0) * k, ty = (y - y0) * k, rx = last ? last.W * k / 2 + 6 : U * .9, ry = last ? U * .8 : U * .7, near_ = [];
+    for (let Y = Math.max(0, Math.round(ty - ry)); Y < Math.min(h, ty + ry); Y++) for (let X = Math.max(0, Math.round(tx - rx)); X < Math.min(w, tx + rx); X++) near_.push(v[Y * w + X]);
+    if (near_.length < 30) return null;
+    near_.sort((a, b) => a - b);
+    const lo = near_[near_.length * .15 | 0], hi = near_[near_.length * .95 | 0];
+    if (hi - lo < 28) return null;
+    const t = lo + (hi - lo) * .5, on = new Uint8Array(n);
+    // Thicken by a pixel so the segments of one digit join up.
+    for (let Y = 0; Y < h; Y++) for (let X = 0; X < w; X++) if (v[Y * w + X] > t) for (let d = -1; d <= 1; d++) for (let e = -1; e <= 1; e++) if (!d || !e) { const a = X + d, b = Y + e; if (a >= 0 && b >= 0 && a < w && b < h) on[b * w + a] = 1; }
+    const parts = components(on, w, h).filter(c => c.x0 > 0 && c.y0 > 0 && c.x1 < w - 1 && c.y1 < h - 1 && c.h > U * .55 && c.h < U * 2.1 && c.w < U * 7 && c.px.length > U * 2.5);
+    if (!parts.length) return null;
+    const gap = c => Math.hypot(Math.max(0, c.x0 - tx, tx - c.x1), Math.max(0, c.y0 - ty, ty - c.y1));
+    const seed = parts.reduce((a, b) => gap(b) < gap(a) ? b : a);
+    if (gap(seed) > near * U) return null;
+    const row = [seed]; let grew = true;
+    while (grew) {
+      grew = false;
+      for (const c of parts) {
+        if (row.includes(c)) continue;
+        for (const r of row) {
+          const dx = Math.max(c.x0 - r.x1, r.x0 - c.x1), over = Math.min(c.y1, r.y1) - Math.max(c.y0, r.y0);
+          if (dx < U * .85 && over > Math.min(c.h, r.h) * .55 && Math.min(c.h, r.h) > Math.max(c.h, r.h) * .62) { row.push(c); grew = true; break; }
+        }
+      }
+    }
+    // Tilt: the angle at which the row is least tall.
+    const pts = []; for (const c of row) for (const p of c.px) pts.push(p % w, (p / w) | 0);
+    let best = null;
+    for (let a = -.5; a <= .501; a += .04) {
+      const s = Math.sin(a), co = Math.cos(a); let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9;
+      for (let i = 0; i < pts.length; i += 2) { const u = pts[i] * co + pts[i + 1] * s, q = pts[i + 1] * co - pts[i] * s; if (u < u0) u0 = u; if (u > u1) u1 = u; if (q < w0) w0 = q; if (q > w1) w1 = q; }
+      const tall = w1 - w0 + Math.abs(a - (last ? last.a : 0)) * 3;
+      if (!best || tall < best.tall) best = { tall, a, u: (u0 + u1) / 2, q: (w0 + w1) / 2, W: u1 - u0, H: w1 - w0 };
+    }
+    const s = Math.sin(best.a), co = Math.cos(best.a);
+    return { x: x0 + (best.u * co - best.q * s) / k, y: y0 + (best.u * s + best.q * co) / k, H: (best.H - 1) / k, W: best.W / k, a: best.a };
+  }
+
+  // Corners of a box with some breathing room around the digits.
+  function corners(b) {
+    const c = Math.cos(b.a), s = Math.sin(b.a), X = b.W / 2 + b.H * .4, Y = b.H * .5 + b.H * .26;
+    return [[-X, -Y], [X, -Y], [X, Y], [-X, Y]].map(([u, v]) => ({ x: b.x + u * c - v * s, y: b.y + u * s + v * c }));
+  }
+
+  // The number under a tap. unit: about one finger radius in source pixels.
+  function locate(src, sw, sh, x, y, unit, sign) {
+    let best = null;
+    for (const sg of sign ? [sign] : [1, -1]) for (const f of [.35, .6, 1, 1.7, 2.8, 4.5]) {
+      let b = cluster(src, sw, sh, x, y, unit * f, sg, Math.max(.8, 1.2 / f));
+      if (!b || b.W < b.H * .2) continue;
+      b = cluster(src, sw, sh, b.x, b.y, b.H, sg, .8, b) || b;
+      const g = grab(src, sw, sh, corners(b)), r = read(g.px, g.w, g.h, sg), score = (r.ok ? 1 : 0) + r.conf + Math.min(3, r.digits.length) * .15 - Math.hypot(b.x - x, b.y - y) / (b.W + unit * 2) * .3;
+      if (!best || score > best.score) best = { ...b, sign: sg, score, r };
+    }
+    return best;
+  }
+
+  // Follows a box from frame to frame and copes with short losses.
+  class Follower {
+    constructor(box, t) { this.b = { ...box }; this.sign = box.sign; this.vx = this.vy = 0; this.seen = this.t = t; }
+    get lost() { return this.t - this.seen; }
+    step(src, sw, sh, t) {
+      const b = this.b, dt = Math.min(.2, Math.max(.001, t - this.t)), gone = t - this.seen;
+      this.t = t;
+      const px = b.x + (gone < .3 ? this.vx * dt : 0), py = b.y + (gone < .3 ? this.vy * dt : 0);
+      const n = cluster(src, sw, sh, px, py, b.H, this.sign, 1.2 + Math.min(1.5, gone * 2), b);
+      const right = q => ({ x: q.x + Math.cos(q.a) * q.W / 2, y: q.y + Math.sin(q.a) * q.W / 2 });
+      if (n) {
+        // Digits come and go on the left, so the right end is what must stay put.
+        const p = right({ ...b, x: px, y: py }), q = right(n), off = Math.hypot(p.x - q.x, p.y - q.y) / b.H, size = n.H / b.H;
+        if (off < 1.6 + Math.min(2, gone * 3) && size > .7 && size < 1.4 && n.W < b.W + 2.2 * b.H) {
+          const moved = right(b);
+          this.vx = this.vx * .5 + (q.x - moved.x) / Math.max(dt, gone) * .5; this.vy = this.vy * .5 + (q.y - moved.y) / Math.max(dt, gone) * .5;
+          b.H += (n.H - b.H) * .15; b.a += (n.a - b.a) * .3; b.W = n.W > b.W ? n.W : b.W + (n.W - b.W) * .3;
+          // Keep the right end where it was found and let width and tilt settle smoothly.
+          b.x = q.x - Math.cos(b.a) * b.W / 2; b.y = q.y - Math.sin(b.a) * b.W / 2;
+          this.seen = t; return true;
+        }
+      }
+      if (gone < .3) { b.x = px; b.y = py; }
+      return false;
+    }
+    corners() { return corners(this.b); }
+  }
+
+  /* Turns single-frame reads into a trustworthy weight: agrees on the decimal point over time,
+     and only believes a jump faster than pouring once it has been seen several frames in a row. */
+  class Tracker {
+    constructor() { this.reset(); }
+    reset() { this.votes = {}; this.blank = 0; this.value = null; this.t = 0; this.pend = []; }
+    // A missed point is far more common than an invented one, so a few sightings outweigh many blanks.
+    decimals(fixed) {
+      if (fixed !== 'auto') return +fixed;
+      const e = Object.entries(this.votes).sort((a, b) => b[1] - a[1])[0];
+      return e && e[1] > .05 * this.blank + .5 ? +e[0] : 0;
+    }
+    // Returns {value, jump} when the reading is accepted, otherwise null.
+    push(t, r, fixed = 'auto') {
+      if (!r.ok) return null;
+      if (r.dec === null) this.blank = Math.min(200, this.blank + r.conf);
+      else { for (const k in this.votes) this.votes[k] *= .985; this.votes[r.dec] = (this.votes[r.dec] || 0) + r.conf; }
+      const v = (r.neg ? -1 : 1) * +r.digits / 10 ** this.decimals(fixed);
+      const accept = jump => { this.value = v; this.t = t; this.pend = []; return { value: v, jump }; };
+      // Small steps are believed at once. Anything larger, such as an 8 mistaken for a 0,
+      // has to be confirmed by the readings around it; a jump no pour could make needs one more.
+      const dv = v - this.value, dt = Math.min(1.5, Math.max(0, t - this.t));
+      if (this.value !== null && dv <= 1 + 4 * dt && dv >= -.6 - 2 * dt) return accept(false);
+      this.pend = this.pend.filter(p => t - p.t < .8);
+      const agree = this.pend.filter(p => v - p.v <= .5 + 25 * (t - p.t) && v - p.v >= -.5 && Math.abs(v - p.v) < 5).length;
+      this.pend.push({ t, v });
+      const pour = this.value !== null && dv > 0 && dv <= 1.2 + 25 * dt;
+      if (agree >= (pour ? 2 : 3) && agree > (this.pend.length - 1) / 2) return accept(this.value !== null && !pour);
+      return null;
+    }
+  }
+  return { read, grab, homography, locate, corners, Follower, Tracker };
+})();
+</script>
+<script>
+{
+const $ = id => document.getElementById(id), video = $('vid'), sim = $('sim'), stage = $('stage');
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ccs-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('ccs-' + k, JSON.stringify(v)); } catch {} } };
+const DEMO_Q = [{ x: .285, y: .555 }, { x: .715, y: .555 }, { x: .715, y: .765 }, { x: .285, y: .765 }];
+const START_Q = [{ x: .2, y: .38 }, { x: .8, y: .38 }, { x: .8, y: .62 }, { x: .2, y: .62 }];
+const tracker = new SegReader.Tracker();
+// How the number was chosen: 'none' yet, 'follow' after a tap, or 'hand' with fixed corners.
+let sel = 'none', follower = null, memo = {};
+let mode = 'demo', quad = DEMO_Q.map(p => ({ ...p })), stream = null, audio = null;
+let offset = 0, raw = null, lastGood = 0;
+let run = null;            // {t0, pts: [{t, w}], end}
+let recent = [];           // accepted readings before and during a brew, for flow and auto start
+let beeped = false, misses = 0;
+
+/* ---------- settings ---------- */
+const fields = ['dose', 'ratio', 'dec', 'sign', 'auto', 'beep'];
+for (const f of fields) {
+  const e = $(f), v = store.get(f, null), box = e.type === 'checkbox';
+  if (v !== null) box ? e.checked = v : e.value = v;
+  e.addEventListener('input', () => { store.set(f, box ? e.checked : e.value); if (f === 'beep') sound(); if (f === 'dec') tracker.reset(); if (f === 'sign') memo = {}; show(); draw(); });
+}
+const target = () => { const t = +$('dose').value * +$('ratio').value; return t > 0 ? t : 0; };
+
+/* ---------- picture geometry ----------
+   The frame's corners are fractions of the picture, so it stays on the display while the view zooms.
+   view: k is the zoom, x and y the point of the picture shown in the middle of the stage. */
+const source = () => mode === 'demo' ? [sim, sim.width, sim.height] : [video, video.videoWidth, video.videoHeight];
+const MAXZOOM = 10;
+let view = { k: 1, x: .5, y: .5 };
+function layout() {
+  const [el, sw, sh] = source(), W = stage.clientWidth, H = stage.clientHeight;
+  if (!sw || !W) return null;
+  const fit = Math.max(W / sw, H / sh), w = sw * fit * view.k, h = sh * fit * view.k;
+  const mid = (v, half) => Math.max(half, Math.min(1 - half, v));
+  view.x = mid(view.x, W / 2 / w); view.y = mid(view.y, H / 2 / h);
+  return { el, W, H, w, h, fit, sw, sh, left: W / 2 - view.x * w, top: H / 2 - view.y * h };
+}
+function frame() {
+  const L = layout(), ov = $('ov');
+  ov.style.visibility = L ? '' : 'hidden';
+  if (!L) return;
+  L.el.style.width = L.sw * L.fit + 'px'; L.el.style.height = L.sh * L.fit + 'px';
+  L.el.style.transform = `translate(${L.left}px,${L.top}px) scale(${view.k})`;
+  const P = quad.map(p => [L.left + p.x * L.w, L.top + p.y * L.h]), d = 'M' + P.map(p => p.map(n => n.toFixed(1)).join()).join('L') + 'Z';
+  if (!ov.firstChild) ov.innerHTML = '<path class="shade" fill-rule="evenodd"/><path class="q"/>' + [0, 1, 2, 3].map(i => `<circle class="k" r="8"/><circle class="h" r="24" data-i="${i}"/>`).join('');
+  ov.children[0].setAttribute('d', `M0 0H${L.W}V${L.H}H0Z${d}`); ov.children[1].setAttribute('d', d);
+  P.forEach((p, i) => { for (const j of [2 + i * 2, 3 + i * 2]) { ov.children[j].setAttribute('cx', p[0]); ov.children[j].setAttribute('cy', p[1]); } });
+  ov.classList.toggle('follow', sel === 'follow'); ov.classList.toggle('none', sel === 'none'); ov.classList.toggle('gone', !!follower && follower.lost > .4);
+  $('hand').setAttribute('aria-pressed', sel === 'hand');
+  $('zin').disabled = view.k >= MAXZOOM; $('zout').disabled = view.k <= 1;
+}
+// Zoom so that the picture point under (sx, sy) on the stage ends up under (tx, ty).
+function zoomAt(from, k, sx, sy, tx = sx, ty = sy) {
+  const L = layout(); if (!L) return;
+  const f = from.k * L.fit, px = from.x + (sx - L.W / 2) / (L.sw * f), py = from.y + (sy - L.H / 2) / (L.sh * f);
+  view.k = Math.max(1, Math.min(MAXZOOM, k));
+  view.x = px - (tx - L.W / 2) / (L.sw * L.fit * view.k); view.y = py - (ty - L.H / 2) / (L.sh * L.fit * view.k);
+  frame();
+}
+const keep = () => { if (mode !== 'demo' && sel === 'hand') { store.set('frame', quad); store.set('view', view); } };
+const centre = () => ({ x: quad.reduce((s, p) => s + p.x, 0) / 4, y: quad.reduce((s, p) => s + p.y, 0) / 4 });
+// The buttons zoom towards the frame when it is in view.
+function step(f) {
+  const L = layout(); if (!L) return;
+  const c = sel === 'none' ? view : centre(), x = L.left + c.x * L.w, y = L.top + c.y * L.h;
+  if (f > 1 && x > 0 && x < L.W && y > 0 && y < L.H) { view.x = c.x; view.y = c.y; }
+  view.k = Math.max(1, Math.min(MAXZOOM, view.k * f)); frame(); keep();
+}
+// Act when the finger lifts: some browsers drop the click that follows straight after a drag or pinch.
+function press(id, fn) {
+  let at = -1e4;
+  $(id).addEventListener('pointerup', e => { if (e.button || $(id).disabled) return; at = performance.now(); fn(); });
+  $(id).addEventListener('click', () => { if (performance.now() - at > 700) fn(); });
+}
+press('zin', () => step(1.5)); press('zout', () => step(1 / 1.5));
+press('hand', () => {
+  const L = layout(); if (!L) return;
+  if (sel === 'hand') { sel = 'none'; msg('Tap the weight in the picture.'); return frame(); }
+  const c = centre(), x = L.left + c.x * L.w, y = L.top + c.y * L.h;
+  // Start from the followed frame when there is one in view, otherwise from the middle of the picture.
+  if (sel === 'none' || x < 0 || y < 0 || x > L.W || y > L.H) {
+    const a = .32 * L.W / L.w, b = .16 * L.H / L.h;
+    quad = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([x, y]) => ({ x: view.x + x, y: view.y + y }));
+  }
+  sel = 'hand'; follower = null; msg('Drag the corners close around the digits and keep the phone still.'); frame(); keep();
+});
+const wantSign = () => ({ light: 1, dark: -1, auto: 0 })[$('sign').value];
+// Tap: find the number under the finger and start following it.
+function pick(p) {
+  const L = layout(); if (!L) return;
+  const k = L.w / L.sw, x = (p.x - L.left) / k, y = (p.y - L.top) / k, b = SegReader.locate(L.el, L.sw, L.sh, x, y, 22 / k, wantSign());
+  if (!b) { msg('No number found there. Tap right on the digits, or pinch to zoom in first.'); return; }
+  const other = follower === null || Math.hypot(b.x - follower.b.x, b.y - follower.b.y) > b.H * 2;
+  follower = new SegReader.Follower(b, now); sel = 'follow'; memo = {}; misses = 0;
+  // Another number was chosen, so earlier readings no longer apply.
+  if (other && !(run && !run.end)) { tracker.reset(); raw = null; recent = []; }
+  msg(b.r.ok ? '' : 'Following. The digits are hard to read, so try moving a little closer.');
+  toQuad(L); frame();
+}
+const toQuad = L => { quad = follower.corners().map(c => ({ x: c.x / L.sw, y: c.y / L.sh })); };
+function follow(t) {
+  if (sel !== 'follow' || !follower) return;
+  const L = layout(); if (!L) return;
+  follower.step(L.el, L.sw, L.sh, t); toQuad(L);
+  // When zoomed in, glide the view along before the number leaves it.
+  if (view.k > 1 && !fingers.size && follower.lost < .3) {
+    const c = centre(), hx = L.W / L.w * .22, hy = L.H / L.h * .2, dx = c.x - view.x, dy = c.y - view.y;
+    view.x += (dx - Math.max(-hx, Math.min(hx, dx))) * .35; view.y += (dy - Math.max(-hy, Math.min(hy, dy))) * .35;
+  }
+  frame();
+}
+const fingers = new Map(); let drag = null, tapAt = null;
+const spot = e => { const b = stage.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+function grip(i) {
+  const v = [...fingers.values()], from = { ...view };
+  drag = v.length > 1 ? { pinch: true, from, x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2, d: Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) || 1 }
+    : v.length ? { i, from, x: v[0].x, y: v[0].y, q: quad.map(p => ({ ...p })) } : null;
+}
+$('ov').addEventListener('pointerdown', e => {
+  if (e.button) return;
+  fingers.set(e.pointerId, spot(e));
+  try { $('ov').setPointerCapture(e.pointerId); } catch {}
+  e.preventDefault();
+  tapAt = fingers.size === 1 ? { ...spot(e), t: performance.now() } : null;
+  grip(e.target.dataset.i ?? (e.target.matches('.q') ? 'all' : 'view'));
+});
+$('ov').addEventListener('pointermove', e => {
+  if (!fingers.has(e.pointerId) || !drag) return;
+  fingers.set(e.pointerId, spot(e));
+  const v = [...fingers.values()], L = layout(); if (!L) return;
+  if (tapAt) { if (Math.hypot(v[0].x - tapAt.x, v[0].y - tapAt.y) < 9) return; tapAt = null; msg(''); }
+  if (drag.pinch) {
+    zoomAt(drag.from, drag.from.k * Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) / drag.d, drag.x, drag.y, (v[0].x + v[1].x) / 2, (v[0].y + v[1].y) / 2);
+    return;
+  }
+  if (drag.i === 'view') { zoomAt(drag.from, drag.from.k, drag.x, drag.y, v[0].x, v[0].y); return; }
+  let dx = (v[0].x - drag.x) / L.w, dy = (v[0].y - drag.y) / L.h;
+  const c = n => Math.max(.002, Math.min(.998, n));
+  if (drag.i !== 'all') {
+    const next = drag.q.map(p => ({ ...p })); next[drag.i] = { x: c(drag.q[drag.i].x + dx), y: c(drag.q[drag.i].y + dy) };
+    // Keep the frame convex and at least a fingertip wide so it can always be straightened and grabbed.
+    const ok = next.every((p, i) => { const a = next[(i + 1) % 4], b = next[(i + 2) % 4]; return ((a.x - p.x) * (b.y - a.y) - (a.y - p.y) * (b.x - a.x)) * L.w * L.h > 300; });
+    if (ok) quad = next;
+  } else {
+    const xs = drag.q.map(p => p.x), ys = drag.q.map(p => p.y);
+    dx = Math.max(.002 - Math.min(...xs), Math.min(.998 - Math.max(...xs), dx)); dy = Math.max(.002 - Math.min(...ys), Math.min(.998 - Math.max(...ys), dy));
+    quad = drag.q.map(p => ({ x: p.x + dx, y: p.y + dy }));
+  }
+  frame();
+});
+for (const t of ['pointerup', 'pointercancel']) $('ov').addEventListener(t, e => {
+  if (!fingers.delete(e.pointerId)) return;
+  if (tapAt && t === 'pointerup' && performance.now() - tapAt.t < 500 && !(sel === 'hand' && e.target.matches('.h'))) pick(tapAt);
+  tapAt = null;
+  // After a pinch, a finger still down keeps moving the picture and never the frame.
+  grip('view'); keep();
+});
+stage.addEventListener('wheel', e => { e.preventDefault(); const p = spot(e); zoomAt({ ...view }, view.k * Math.exp(-e.deltaY * .003), p.x, p.y); keep(); }, { passive: false });
+for (const t of ['gesturestart', 'gesturechange']) stage.addEventListener(t, e => e.preventDefault());
+// Frames saved by the first version of this page were fractions of the stage, not of the picture.
+function convertOld() {
+  const old = store.get('quad', null), z = store.get('zoom', 1), L = layout();
+  if (!L || !old || store.get('frame', null)) return;
+  const k = L.fit * z;
+  quad = old.map(p => ({ x: .5 + (p.x - .5) * L.W / (L.sw * k), y: .5 + (p.y - .5) * L.H / (L.sh * k) }));
+  view = { k: z, x: .5, y: .5 }; keep();
+}
+video.addEventListener('loadedmetadata', () => { convertOld(); frame(); });
+video.addEventListener('resize', frame);
+
+/* ---------- demo scale: a drawn display that goes through the same reader ---------- */
+const LIT = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+// Pours as [start second, end second, grams added]; a typical four-pour filter recipe.
+const POURS = [[2, 12, 45], [40, 58, 90], [80, 98, 85], [118, 134, 68]];
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const demoWeight = t => POURS.reduce((s, [a, b, g]) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return s + g * (u + Math.sin(u * Math.PI * 2) * -.05); }, 0);
+const base = document.createElement('canvas'); base.width = 960; base.height = 720;
+{
+  const x = base.getContext('2d'), box = (X, Y, W, H, r, f) => { x.fillStyle = f; x.beginPath(); x.roundRect(X, Y, W, H, r); x.fill(); };
+  const shape = (f, d) => { x.fillStyle = f; x.fill(new Path2D(d)); };
+  x.fillStyle = '#e9b9ae'; x.fillRect(0, 0, 960, 720); x.fillStyle = '#d89a8f'; x.fillRect(0, 300, 960, 420);
+  shape('#b8746c', 'M150 640H900L960 690V720H190Z');
+  box(150, 330, 660, 330, 34, '#241317'); box(150, 330, 660, 310, 34, '#3a2228'); box(170, 342, 620, 40, 18, '#4c3037');
+  // Glass server with coffee and a cone dripper above it.
+  shape('#ffffff40', 'M350 150H610L650 330Q655 352 630 352H330Q305 352 310 330Z');
+  shape('#5a1a16', 'M326 262H634L650 330Q655 352 630 352H330Q305 352 310 330Z'); shape('#7d2a20', 'M326 262H634L637 276H323Z');
+  shape('#ffffff59', 'M366 160H384L346 336H326Z');
+  shape('#fff6f2', 'M330 0H630L540 128H420Z'); shape('#e6cfc9', 'M560 0H630L540 128H500Z'); box(380, 124, 200, 24, 10, '#fff6f2'); box(500, 124, 80, 24, 10, '#e6cfc9');
+  box(236, 384, 488, 184, 16, '#170b0e'); box(250, 396, 460, 160, 8, '#0b0607');
+  x.fillStyle = '#ffffff12'; x.fill(new Path2D('M250 396H470L390 556H250Z'));
+  x.fillStyle = '#4c3037'; for (const X of [340, 620]) { x.beginPath(); x.arc(X, 604, 18, 0, 7); x.fill(); }
+}
+function drawDemo(v, at) {
+  const x = sim.getContext('2d');
+  x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(base, 0, 0);
+  // Sway like a phone held in the hand.
+  if (!still) { x.translate(480, 360); x.rotate(.025 * Math.sin(at * .9)); x.scale(1.08, 1.08); x.translate(-480 + 14 * Math.sin(at * 1.3), -360 + 11 * Math.sin(at * 1.7)); x.drawImage(base, 0, 0); }
+  const w = 52, h = 98, t = 13, s = v.toFixed(1).padStart(5, ' '); let X = 300; const Y = 427;
+  for (const c of s) {
+    if (c === '.') { x.fillStyle = '#f6f7ff'; x.fillRect(X - 17, Y + h - 12, 12, 12); continue; }
+    const seg = { a: [6, 0, w - 12, t], g: [6, h / 2 - t / 2, w - 12, t], d: [6, h - t, w - 12, t], f: [0, 5, t, h / 2 - 8], b: [w - t, 5, t, h / 2 - 8], e: [0, h / 2 + 3, t, h / 2 - 8], c: [w - t, h / 2 + 3, t, h / 2 - 8] };
+    for (const k in seg) { x.fillStyle = (LIT[c] || '').includes(k) ? '#f6f7ff' : '#170f11'; x.fillRect(X + seg[k][0], Y + seg[k][1], seg[k][2], seg[k][3]); }
+    X += w + 24;
+  }
+  x.fillStyle = '#f6f7ff'; x.font = '600 34px Barlow, sans-serif'; x.fillText('g', X - 12, Y + h);
+}
+
+/* ---------- reading ---------- */
+let demoT = 0, demoAt = performance.now(), swayFrom = 0;
+const look = g => SegReader.read(g.px, g.w, g.h, follower && sel === 'follow' ? follower.sign : wantSign(), memo);
+function readFrame(t) {
+  const [src, sw, sh] = source();
+  if (!sw || sel === 'none') return;
+  if (sel === 'follow' && follower.lost > .25) { misses++; return; }
+  const g = SegReader.grab(src, sw, sh, quad.map(p => ({ x: p.x * sw, y: p.y * sh })));
+  const r = look(g);
+  const got = tracker.push(t, r, $('dec').value);
+  if (got) { lastGood = t; misses = 0; accept(t, got.value, got.jump); } else misses++;
+  return { g, r };
+}
+function seen(got) {
+  if (sel === 'none') { $('stat').textContent = 'Tap the weight in the picture'; return; }
+  if (sel === 'follow' && follower.lost > .4) { $('stat').textContent = follower.lost > 3 ? 'Lost the number: tap it again' : 'Looking for the number'; return; }
+  if (!got) return;
+  const { g, r } = got;
+  const c = $('bin'); if (c.width !== g.w) c.width = g.w; c.height = g.h;
+  const im = new ImageData(g.w, g.h); for (let i = 0; i < r.bin.length; i++) { const v = r.bin[i] && r.why !== 'inverted' ? 25 : 255; im.data.set([v, v, v, 255], i * 4); }
+  c.getContext('2d').putImageData(im, 0, 0);
+  const why = { contrast: 'No digits in the frame', empty: 'No digits in the frame', inverted: 'No digits in the frame', small: 'Digits too small: tighten the frame', unsure: 'Not sure: adjust the frame', shadow: 'A shadow is in the way: tighten the frame' };
+  $('stat').textContent = misses < 3 ? 'Reading steadily' : why[r.why] || 'Checking a sudden change';
+}
+function accept(t, value, jump) {
+  raw = value;
+  const w = value - offset;
+  if (jump) recent = [];
+  recent.push({ t, w }); while (recent.length && t - recent[0].t > 6) recent.shift();
+  if (run && !run.end) {
+    const prev = run.pts.at(-1);
+    const poured = w - run.base;
+    if (jump && prev && poured < prev.w - 15) { stop(prev.t); note('Stopped because the cup was lifted.'); return; }
+    run.pts.push({ t: t - run.t0, w: poured });
+    if (target() && poured >= target() && !beeped) { beeped = true; if ($('beep').checked) ping(); }
+  } else if (!run && $('auto').checked && !jump) {
+    // A pour is a steady rise over a second or so; a cup being put down is a jump.
+    const old = recent.find(p => t - p.t <= 2.2), k = recent.length;
+    if (old && k > 4 && t - old.t > .7 && w - old.w >= 1.2 && steadyRise(recent.filter(p => p.t >= old.t))) {
+      // The brew starts at the last reading that still showed the resting weight.
+      let i = k - 1; while (i > 0 && recent[i].w > recent[0].w + .15) i--;
+      const rest = recent[i].w, from = mode !== 'demo' && Math.abs(rest) > .5 ? rest : 0;
+      begin(recent[i].t, recent.slice(i), from);
+      if (from) note(`Counting the pour from ${from.toFixed(places())} g, the weight when it began.`);
+    }
+  }
+}
+// A pour climbs in many small steps. A single leap is a misread digit or something put on the scale.
+function steadyRise(pts) {
+  const total = pts.at(-1).w - pts[0].w; let steps = 0, biggest = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const d = pts[i].w - pts[i - 1].w;
+    if (d < -.3) return false;
+    if (d > .05) { steps++; biggest = Math.max(biggest, d); }
+  }
+  return steps >= 4 && biggest <= total * .5;
+}
+// base: what the scale showed before the pour. The curve and the target count from it; the big number never does.
+function begin(t0, pts, base = 0) { run = { t0, base, pts: pts.map(p => ({ t: p.t - t0, w: p.w - base })), end: 0 }; beeped = false; }
+function stop(at) { if (run && !run.end) run.end = Math.max(.1, at); }
+
+// Flow is the slope of a straight line fitted through the last couple of seconds.
+function slope(pts, t, span) {
+  let n = 0, a = 0, b = 0, c = 0, d = 0;
+  for (let i = pts.length - 1; i >= 0 && pts[i].t >= t - span; i--) { if (pts[i].t > t) continue; const u = pts[i].t - t, w = pts[i].w; n++; a += u; b += w; c += u * u; d += u * w; }
+  const q = n * c - a * a; return n > 2 && q > 1e-6 ? (n * d - a * b) / q : 0;
+}
+function flows(pts) {
+  const out = []; if (!pts.length) return out;
+  const end = pts.at(-1).t, step = Math.max(.5, end / 300); let lo = 0;
+  for (let t = 1; t <= end; t += step) {
+    while (pts[lo].t < t - 1.25) lo++;
+    let hi = lo; while (hi < pts.length && pts[hi].t <= t + 1.25) hi++;
+    out.push({ t, f: Math.max(0, slope(pts.slice(lo, hi), t + 1.25, 2.5)) });
+  }
+  return out;
+}
+
+/* ---------- display ---------- */
+const clock = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+let now = 0;
+const places = () => tracker.decimals($('dec').value);
+function show() {
+  const w = raw === null ? null : raw - offset, T = target(), poured = w === null ? 0 : run ? (run.end ? run.pts.at(-1)?.w ?? 0 : w - run.base) : w;
+  $('w').textContent = w === null ? '–' : (Math.abs(w) < .05 ? 0 : w).toFixed(places());
+  $('w').style.opacity = now - lastGood > 2 ? .5 : 1;
+  $('time').textContent = clock(run ? run.end || now - run.t0 : 0);
+  $('flow').textContent = Math.max(0, now - lastGood > 2 ? 0 : slope(recent, now, 2)).toFixed(1);
+  $('left').textContent = !T ? '–' : Math.abs(T - poured).toFixed(places());
+  $('leftL').textContent = T && poured > T ? 'Over target, g' : 'To target, g';
+  $('goalbar').firstElementChild.style.width = T ? Math.max(0, Math.min(100, poured / T * 100)) + '%' : 0;
+  $('go').textContent = !run ? 'Start' : run.end ? 'New brew' : 'Stop';
+}
+const nice = (max, n) => { const r = max / n, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(k => k * p).find(k => k >= r); };
+let hover = null, geo = null;
+function draw() {
+  const pts = run ? run.pts : [], fl = flows(pts), end = Math.max(30, (pts.at(-1)?.t || 0) * 1.04), T = target();
+  const L = 40, R = 14, chart = (svg, data, max, foot, goal) => {
+    const W = svg.clientWidth, H = svg.clientHeight, B = foot ? 24 : 8, X = t => L + t / end * (W - L - R), Y = v => H - B - v / max * (H - B - 16);
+    const st = nice(max, svg.id === 'fl' ? 2 : 4), tt = [5, 10, 15, 30, 60, 120, 300].find(k => end / k <= W / 75) || 600; let s = '';
+    for (let v = 0; v <= max; v += st) if (!goal || Math.abs(Y(v) - Y(goal)) > 24) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${Y(v) + 5}" text-anchor="end">${+v.toFixed(1)}</text>`;
+    if (foot) for (let t = 0; t <= end; t += tt) s += `<text x="${X(t)}" y="${H - 3}" text-anchor="${t ? 'middle' : 'start'}">${clock(t)}</text>`;
+    if (goal) s += `<line x1="${L}" x2="${W - R}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="var(--goal)" stroke-dasharray="5 5"/><text x="${L + 6}" y="${Y(goal) - 6}" style="fill:var(--ink)">Target ${+goal.toFixed(1)} g</text>`;
+    if (data.length > 1) {
+      const d = data.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L');
+      s += `<path d="M${X(data[0][0])} ${Y(0)}L${d}L${X(data.at(-1)[0])} ${Y(0)}Z" fill="var(--mark)" fill-opacity=".12"/><path d="M${d}" fill="none" stroke="var(--mark)" stroke-width="2" stroke-linejoin="round"/>`;
+    }
+    if (hover !== null && data.length) {
+      const p = data.reduce((a, b) => Math.abs(b[0] - hover) < Math.abs(a[0] - hover) ? b : a);
+      s += `<line x1="${X(p[0])}" x2="${X(p[0])}" y1="8" y2="${H - B}" stroke="var(--soft)"/><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--mark)" stroke="var(--bg)" stroke-width="2"/>`;
+    }
+    if (!data.length && goal) s += `<text x="${(W + L) / 2}" y="${H / 2 + 20}" text-anchor="middle">Start pouring and the curve appears here</text>`;
+    svg.innerHTML = s; geo = { W, L, R, end };
+  };
+  const top = pts.reduce((m, p) => Math.max(m, p.w), 0), ftop = fl.reduce((m, p) => Math.max(m, p.f), 0);
+  chart($('wt'), pts.map(p => [p.t, Math.max(0, p.w)]), Math.max(20, T * 1.12, top * 1.1), false, T);
+  chart($('fl'), fl.map(p => [p.t, p.f]), Math.max(4, ftop * 1.15), true);
+  if (hover !== null && pts.length) {
+    const p = pts.reduce((a, b) => Math.abs(b.t - hover) < Math.abs(a.t - hover) ? b : a), f = fl.length ? fl.reduce((a, b) => Math.abs(b.t - hover) < Math.abs(a.t - hover) ? b : a).f : 0;
+    $('tip').textContent = `At ${clock(p.t)}: ${p.w.toFixed(1)} g, ${f.toFixed(1)} g/s`;
+  } else $('tip').textContent = '';
+}
+for (const id of ['wt', 'fl']) {
+  const at = e => { hover = Math.max(0, (e.clientX - $(id).getBoundingClientRect().left - geo.L) / (geo.W - geo.L - geo.R) * geo.end); draw(); };
+  $(id).addEventListener('pointermove', at); $(id).addEventListener('pointerdown', at); $(id).addEventListener('pointerleave', () => { hover = null; draw(); });
+}
+const note = s => { $('note').textContent = s; }, msg = s => { $('msg').textContent = s; $('msg').hidden = !s; };
+
+/* ---------- controls ---------- */
+function clear() { run = null; recent = []; beeped = false; hover = null; note(''); }
+function fresh() { clear(); offset = 0; raw = null; lastGood = now; memo = {}; misses = 0; if (follower) follower.t = follower.seen = now; tracker.reset(); }
+$('go').onclick = () => { sound(); if (!run) begin(now, raw === null ? [] : [{ t: now, w: raw - offset }]); else if (run.end) clear(); else stop(now - run.t0); show(); draw(); };
+$('zero').onclick = () => { if (raw === null) return; const d = raw - offset; offset = raw; for (const p of recent) p.w -= d; if (run && !run.end) run.base -= d; show(); };
+$('reset').onclick = () => { if (mode === 'demo') { swayFrom -= demoT; demoT = now = 0; } if (mode === 'file') { video.currentTime = 0; video.play(); now = 0; } fresh(); show(); draw(); };
+function sound() { if ($('beep').checked) { try { audio ??= new AudioContext(); audio.resume(); } catch {} } }
+function ping() { if (!audio) return; for (const d of [0, .25]) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 1320; g.gain.value = .25; o.connect(g).connect(audio.destination); o.start(audio.currentTime + d); o.stop(audio.currentTime + d + .14); } }
+const csv = () => 'time_s,weight_g,flow_g_per_s\n' + run.pts.map((p, i, a) => { const n = a.filter(q => Math.abs(q.t - p.t) <= 1.25); return [p.t.toFixed(2), p.w.toFixed(2), slope(n, p.t + 1.25, 2.5).toFixed(2)].join(); }).join('\n');
+$('copy').onclick = async () => { if (!run?.pts.length) return note('Nothing recorded yet.'); try { await navigator.clipboard.writeText(csv()); note(`Copied ${run.pts.length} readings.`); } catch { note('Copying was blocked in this view.'); } };
+// Outside Claude the browser can save the file directly.
+const saver = window.claude?.use ? window.claude.use('downloads') : Promise.resolve({ save: async ({ filename, data }) => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+} });
+saver.then(d => {
+  if (!d) return;
+  $('save').hidden = false;
+  $('save').onclick = async () => { if (!run?.pts.length) return note('Nothing recorded yet.'); const n = new Date(), z = v => String(v).padStart(2, '0'); try { await d.save({ filename: `brew-${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}-${z(n.getHours())}${z(n.getMinutes())}.csv`, data: csv() }); note('Saved.'); } catch (e) { if (e?.code !== 'declined') note('Saving is not available here. Copy CSV still works.'); } };
+}).catch(() => {});
+
+let wake = null;
+const keepAwake = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch {} };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'cam') keepAwake(); });
+
+let fileUrl = '';
+function setMode(m) {
+  mode = m;
+  if (m !== 'cam' && stream) { stream.getTracks().forEach(t => t.stop()); stream = null; wake?.release?.().catch(() => {}); }
+  if (m !== 'file') { video.pause(); if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = ''; } if (m === 'demo') { video.srcObject = null; video.removeAttribute('src'); } }
+  $('cam').setAttribute('aria-pressed', m === 'cam'); $('demo').setAttribute('aria-pressed', m === 'demo'); $('fileL').classList.toggle('on', m === 'file');
+  sim.hidden = m !== 'demo'; video.hidden = m === 'demo';
+  quad = (m === 'demo' ? DEMO_Q : store.get('frame', START_Q)).map(p => ({ ...p }));
+  view = m === 'demo' ? { k: 1, x: .5, y: .5 } : { k: 1, x: .5, y: .5, ...store.get('view', {}) };
+  sel = 'none'; follower = null;
+  fresh(); frame(); show(); draw();
+}
+$('demo').onclick = () => { setMode('demo'); prefill(); msg('Demo scale, swaying like a phone in your hand. The frame follows the number.'); };
+$('cam').onclick = async () => {
+  if (mode === 'cam') { setMode('demo'); prefill(); msg('Camera off. This is the demo scale again.'); return; }
+  sound();
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw { name: 'NotAllowedError' };
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    setMode('cam'); stream = s; video.removeAttribute('src'); video.srcObject = s; await video.play(); keepAwake();
+    msg('Tap the weight on your scale. Pinch to zoom in if the digits are small.');
+  } catch (e) {
+    msg(e?.name === 'NotFoundError' ? 'No camera found on this device. You can use a recorded video.'
+      : e?.name === 'NotReadableError' ? 'Another app is using the camera. Close it and try again.'
+      : window.claude ? 'The camera is not available here. Open this page in Safari or Chrome instead of the Claude app, or film the scale and tap Use a video.'
+      : 'The camera is not available. Allow it for this site and open the page from an https address, or film the scale and tap Use a video.');
+  }
+};
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  setMode('file'); video.srcObject = null; fileUrl = URL.createObjectURL(f); video.src = fileUrl; video.loop = false;
+  msg('Tap the weight in the video. Pinch to zoom in if the digits are small.');
+  try { await video.play(); } catch { if (mode === 'file') msg('This video could not be played in this browser.'); }
+};
+video.onended = () => { if (mode === 'file' && run && !run.end) stop(now - run.t0); draw(); show(); };
+
+/* ---------- main loop: about ten readings a second ---------- */
+let busyAt = 0, chartAt = 0, shown = -1;
+function tick(ts) {
+  requestAnimationFrame(tick);
+  const live = mode !== 'demo' && video.readyState >= 2 && !video.paused;
+  if (mode === 'demo') {
+    demoT += Math.max(0, Math.min(.3, (ts - demoAt) / 1000)); demoAt = ts; now = demoT;
+    if (demoT > 160) { swayFrom -= demoT; demoT = now = 0; fresh(); }
+    drawDemo(demoWeight(demoT), demoT - swayFrom); follow(now);
+  } else if (live) {
+    // For a recording, time comes from the video itself.
+    const t = mode === 'file' ? video.currentTime : ts / 1000;
+    if (mode === 'file' && t < now - .5) { now = t; fresh(); }
+    now = t;
+    if (video.currentTime !== shown) { shown = video.currentTime; follow(now); }
+  }
+  if (ts - busyAt < 95) return;
+  busyAt = ts;
+  let r = null;
+  if (mode === 'demo' || live) r = readFrame(now);
+  else if (mode === 'file' && video.readyState >= 2 && sel !== 'none') { const [src, sw, sh] = source(), g = SegReader.grab(src, sw, sh, quad.map(p => ({ x: p.x * sw, y: p.y * sh }))); r = { g, r: look(g) }; }
+  seen(r);
+  show();
+  if (hover === null && ts - chartAt > 450 && run && !run.end) { chartAt = ts; draw(); }
+}
+// Open the demo mid-brew by running its first part through the reader at once.
+function prefill() {
+  now = 0; drawDemo(demoWeight(0), 0);
+  const c = centre(), b = SegReader.locate(sim, 960, 720, c.x * 960, c.y * 720, 54, 1);
+  if (b) { follower = new SegReader.Follower(b, 0); sel = 'follow'; } else sel = 'hand';
+  for (; now < 64; now += POURS.some(([a, b]) => now > a - 1 && now < b + 1) ? .2 : .6) { drawDemo(demoWeight(now), 0); follower && (follower.t = follower.seen = now); readFrame(now); }
+  demoT = swayFrom = now; demoAt = performance.now(); show(); draw();
+}
+
+setMode('demo'); prefill();
+const ro = new ResizeObserver(() => { frame(); draw(); }); ro.observe(stage); ro.observe($('wt'));
+requestAnimationFrame(tick);
+window.__scale = { get state() { return { mode, raw, offset, now, run, quad, view, dec: places() }; }, setQuad(q) { quad = q; sel = 'hand'; follower = null; frame(); }, get sel() { return sel; }, get follower() { return follower; }, truth: demoWeight };
+}
+</script>
+</body>
+</html>
