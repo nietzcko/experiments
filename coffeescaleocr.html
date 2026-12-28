@@ -196,12 +196,12 @@ const SegReader = (() => {
     return list;
   }
 
-  // Runs of non-empty columns after undoing the slant, looking only at rows up to yMax.
-  function columns(comps, w, h, shear, yMax = h) {
+  // Runs of non-empty columns after undoing the slant, looking only at rows up to yMax(x).
+  function columns(comps, w, h, shear, yMax = () => h) {
     const pad = Math.ceil(h * .25), W = w + pad * 2, col = new Int32Array(W), top = new Int32Array(W).fill(h), bot = new Int32Array(W).fill(-1);
     for (const c of comps) for (const p of c.px) {
       const y = (p / w) | 0, x = Math.round(p % w + pad - shear * (h / 2 - y));
-      if (x < 0 || x >= W || y > yMax) continue;
+      if (x < 0 || x >= W || y > yMax(x)) continue;
       col[x]++; if (y < top[x]) top[x] = y; if (y > bot[x]) bot[x] = y;
     }
     const runs = []; let r = null;
@@ -301,30 +301,37 @@ const SegReader = (() => {
     // The right slant is the one that stacks the upright strokes into the sharpest columns.
     const best = cs => SHEARS.map(s => columns(cs, w, h, s)).reduce((a, b) => b.sharp > a.sharp ? b : a);
     let g = best(comps);
-    let D = Math.max(...g.runs.map(r => r.y1 - r.y0 + 1));
-    if (D < h * .3) return fail('small');
-    const main = g.runs.filter(r => r.y1 - r.y0 + 1 > D * .8);
+    // Take top and foot from the shapes most others agree with, so a unit sign above one digit does not count.
+    const tall = Math.max(...g.runs.map(r => r.y1 - r.y0 + 1));
+    if (tall < h * .3) return fail('small');
+    const size = r => r.y1 - r.y0 + 1, centre = r => (r.x0 + r.x1) / 2;
+    const cand = g.runs.filter(r => size(r) > tall * .5), near = (r, q) => Math.abs(size(r) - size(q)) < tall * .12 && Math.abs(r.y0 - q.y0) < Math.min(tall * .35, tall * .08 + Math.abs(centre(r) - centre(q)) * .25);
+    const vote = r => cand.filter(q => near(r, q)).length + size(r) / tall * .9, lead = cand.reduce((a, b) => vote(b) > vote(a) ? b : a);
+    const main = cand.filter(r => near(r, lead));
     const mid = a => a.sort((p, q) => p - q)[a.length >> 1];
-    const top = mid(main.map(r => r.y0)), base = mid(main.map(r => r.y1));
-    D = base - top + 1;
+    const D = mid(main.map(size));
+    // The row may still run slightly uphill or downhill, so the top is a line and not a level.
+    const mx = main.reduce((s, r) => s + centre(r), 0) / main.length, my = main.reduce((s, r) => s + r.y0, 0) / main.length;
+    const sxx = main.reduce((s, r) => s + (centre(r) - mx) ** 2, 0), hill = sxx > D * D * .05 ? Math.max(-.3, Math.min(.3, main.reduce((s, r) => s + (centre(r) - mx) * (r.y0 - my), 0) / sxx)) : 0;
+    const topAt = x => my + hill * (x - mx), baseAt = x => topAt(x) + D - 1;
 
     // Leave decimal points out of the slant estimate, then group digits by everything above the
     // bottom fifth, because a blurred point often fuses with the digits beside it.
-    const isDot = c => c.h < D * .25 && c.w < D * .27 && c.w < c.h * 2 && c.h < c.w * 2 && c.y0 > base - D * .3;
+    const isDot = c => c.h < D * .25 && c.w < D * .27 && c.w < c.h * 2 && c.h < c.w * 2 && c.y0 > baseAt((c.x0 + c.x1) / 2 + g.pad) - D * .3;
     const body = comps.filter(c => !isDot(c));
     if (!body.length) return fail('empty');
-    const cut = Math.round(top + D * .74);
-    g = columns(body, w, h, best(body).shear, cut);
+    const cutAt = x => topAt(x) + D * .74;
+    g = columns(body, w, h, best(body).shear, cutAt);
     const { pad, shear, col } = g;
 
     const at = (x, y) => {
       const X = Math.round(x - pad + shear * (h / 2 - y));
       return X < 0 || X >= w || y < 0 || y >= h ? 0 : bin[y * w + X];
     };
-    let neg = false, boxes = [];
+    let neg = false, boxes = [], missed = false;
     for (const r of g.runs) {
-      const rw = r.x1 - r.x0 + 1, rh = r.y1 - r.y0 + 1, cy = (r.y0 + r.y1) / 2;
-      if (rh > D * .62 && r.y0 < top + D * .2) {
+      const rw = r.x1 - r.x0 + 1, rh = r.y1 - r.y0 + 1, cy = (r.y0 + r.y1) / 2, top = topAt(centre(r)), base = baseAt(centre(r));
+      if (r.y1 - Math.max(top, r.y0) > D * .55 && r.y0 < top + D * .2) {
         const k = rw > D * .8 ? Math.max(2, Math.round(rw / (D * .66))) : 1;
         let from = r.x0;
         for (let i = 1; i <= k; i++) {
@@ -334,13 +341,15 @@ const SegReader = (() => {
             const reach = k === 2 ? rw / 2 - D * .1 : D * .15;
             for (let x = Math.round(c - reach); x <= c + reach; x++) if (col[x] < col[end]) end = x;
           }
-          const y0 = Math.abs(r.y0 - top) < D * .15 ? r.y0 : top;
+          const y0 = Math.abs(r.y0 - top) < D * .15 ? r.y0 : Math.round(top);
           let y1 = Math.round(base + D * .1);
           const lit = y => { for (let x = from; x <= end; x++) if (at(x, y)) return true; return false; };
           while (y1 > base - D * .12 && !lit(y1)) y1--;
           boxes.push({ x0: from, x1: end, y0, y1 }); from = end + 1;
         }
       } else if (!boxes.length && rh < D * .25 && rw > D * .2 && rw < D * .75 && Math.abs(cy - (top + base) / 2) < D * .15) neg = true;
+      // Something as tall as a digit that does not line up: better no reading than one with a digit missing.
+      else if (rh > D * .6) missed = true;
     }
     if (!boxes.length) return fail('empty');
     const tone = (x, y) => {
@@ -352,7 +361,7 @@ const SegReader = (() => {
       const bw = b.x1 - b.x0 + 1;
       let r;
       if (bw < D * .34) {
-        let lit = 0; for (let y = top; y <= base; y++) { let s = 0; for (let x = b.x0; x <= b.x1; x++) s |= at(x, y); lit += s; }
+        let lit = 0; for (let y = b.y0; y < b.y0 + D; y++) { let s = 0; for (let x = b.x0; x <= b.x1; x++) s |= at(x, y); lit += s; }
         r = { d: '1', conf: lit / D > .7 ? .9 : .2 };
       } else r = classify(at, tone, b);
       digits += r.d; conf = Math.min(conf, r.conf);
@@ -364,10 +373,10 @@ const SegReader = (() => {
     for (let i = 0; i < boxes.length - 1; i++) {
       let ink = 0;
       const m = D * .035;
-      for (let x = Math.ceil(boxes[i].x1 + m); x < boxes[i + 1].x0 - m; x++) for (let y = cut + 1; y <= base + D * .06; y++) ink += at(x, y);
+      for (let x = Math.ceil(boxes[i].x1 + m); x < boxes[i + 1].x0 - m; x++) for (let y = Math.floor(cutAt(x)) + 1; y <= baseAt(x) + D * .06; y++) ink += at(x, y);
       if (ink > most) { most = ink; dec = boxes.length - 1 - i; }
     }
-    if (digits.length > 6 || swallowed) conf *= .2;
+    if (digits.length > 6 || swallowed || missed) conf *= .2;
     return { ok: conf > .25, why: conf > .25 ? '' : swallowed ? 'shadow' : 'unsure', digits, dec, neg, conf, bin, boxes, sign };
   }
 
@@ -450,7 +459,7 @@ const SegReader = (() => {
     find.width = w; find.height = h; fc.imageSmoothingQuality = 'high';
     fc.drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, w, h);
     const px = fc.getImageData(0, 0, w, h).data, n = w * h, v = new Float32Array(n);
-    for (let i = 0; i < n; i++) v[i] = Math.max(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]) * sign;
+    for (let i = 0; i < n; i++) { const R = px[i * 4], G = px[i * 4 + 1], B = px[i * 4 + 2]; v[i] = (Math.max(R, G, B) + (R + G + B) / 3) / 2 * sign; }
     // Cut-off halfway between the brightest and the typical level around the expected place.
     const tx = (x - x0) * k, ty = (y - y0) * k, rx = last ? last.W * k / 2 + 6 : U * .9, ry = last ? U * .8 : U * .7, near_ = [];
     for (let Y = Math.max(0, Math.round(ty - ry)); Y < Math.min(h, ty + ry); Y++) for (let X = Math.max(0, Math.round(tx - rx)); X < Math.min(w, tx + rx); X++) near_.push(v[Y * w + X]);
@@ -466,25 +475,43 @@ const SegReader = (() => {
     const gap = c => Math.hypot(Math.max(0, c.x0 - tx, tx - c.x1), Math.max(0, c.y0 - ty, ty - c.y1));
     const seed = parts.reduce((a, b) => gap(b) < gap(a) ? b : a);
     if (gap(seed) > near * U) return null;
+    // Icons beside the number are often lit more dimly or in another colour, so compare the brightest part of each shape.
+    for (const c of parts) {
+      const top = c.px.slice().sort((a, b) => v[b] - v[a]).slice(0, Math.max(6, c.px.length >> 2));
+      c.rgb = [0, 1, 2].map(k => top.reduce((s, p) => s + px[p * 4 + k], 0) / top.length);
+    }
+    const alike = c => c.rgb.every((e, k) => Math.abs(e - seed.rgb[k]) < 75);
     const row = [seed]; let grew = true;
     while (grew) {
       grew = false;
       for (const c of parts) {
-        if (row.includes(c)) continue;
+        if (row.includes(c) || !alike(c)) continue;
         for (const r of row) {
           const dx = Math.max(c.x0 - r.x1, r.x0 - c.x1), over = Math.min(c.y1, r.y1) - Math.max(c.y0, r.y0);
           if (dx < U * .85 && over > Math.min(c.h, r.h) * .55 && Math.min(c.h, r.h) > Math.max(c.h, r.h) * .62) { row.push(c); grew = true; break; }
         }
       }
     }
-    // Tilt: the angle at which the row is least tall.
-    const pts = []; for (const c of row) for (const p of c.px) pts.push(p % w, (p / w) | 0);
+    /* Tilt and height come from how the ink stacks up in lines along the row. At the right angle the tops,
+       bars and feet of the digits line up. A small unit sign above or below adds only a few faint lines,
+       so the height is taken where the lines are well filled. */
+    const pts = []; for (const c of row) for (const p of c.px) if (v[p] > t) pts.push(p % w, (p / w) | 0);
     let best = null;
     for (let a = -.5; a <= .501; a += .04) {
-      const s = Math.sin(a), co = Math.cos(a); let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9;
-      for (let i = 0; i < pts.length; i += 2) { const u = pts[i] * co + pts[i + 1] * s, q = pts[i + 1] * co - pts[i] * s; if (u < u0) u0 = u; if (u > u1) u1 = u; if (q < w0) w0 = q; if (q > w1) w1 = q; }
-      const tall = w1 - w0 + Math.abs(a - (last ? last.a : 0)) * 3;
-      if (!best || tall < best.tall) best = { tall, a, u: (u0 + u1) / 2, q: (w0 + w1) / 2, W: u1 - u0, H: w1 - w0 };
+      const s = Math.sin(a), co = Math.cos(a), off = w, hist = new Float32Array(w * 2 + h);
+      for (let i = 0; i < pts.length; i += 2) hist[Math.round(pts[i + 1] * co - pts[i] * s) + off]++;
+      let sharp = 0; for (const e of hist) sharp += e * e;
+      sharp *= 1 - Math.abs(a - (last ? last.a : 0)) * .25;
+      if (!best || sharp > best.sharp) best = { sharp, a, hist, off };
+    }
+    {
+      const s = Math.sin(best.a), co = Math.cos(best.a), H_ = best.hist, full = [...H_].filter(e => e).sort((a, b) => a - b), floor = full[full.length >> 1] * .5;
+      let y0 = 0, y1 = H_.length - 1;
+      while (y0 < y1 && H_[y0] < floor) y0++;
+      while (y1 > y0 && H_[y1] < floor) y1--;
+      let u0 = 1e9, u1 = -1e9;
+      for (let i = 0; i < pts.length; i += 2) { const q = pts[i + 1] * co - pts[i] * s + best.off; if (q < y0 - 1 || q > y1 + 1) continue; const u = pts[i] * co + pts[i + 1] * s; if (u < u0) u0 = u; if (u > u1) u1 = u; }
+      best.u = (u0 + u1) / 2; best.q = (y0 + y1) / 2 - best.off; best.W = u1 - u0 + 1; best.H = y1 - y0 + 2;
     }
     const s = Math.sin(best.a), co = Math.cos(best.a);
     return { x: x0 + (best.u * co - best.q * s) / k, y: y0 + (best.u * s + best.q * co) / k, H: (best.H - 1) / k, W: best.W / k, a: best.a };
