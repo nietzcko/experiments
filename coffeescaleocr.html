@@ -137,7 +137,7 @@ const SegReader = (() => {
       const d = sB / wB - (sum - sB) / (N - wB), v = wB * (N - wB) * d * d;
       if (v > best * 1.000001) { best = v; first = last = i; } else if (v >= best * .999999) last = i;
     }
-    return { t: lo + ((first + last) / 2 + 1) / k, score: best / (N * N) / (k * k) };
+    return { t: lo + ((first + last) / 2 + 1) / k, score: Math.max(0, best) / (N * N) / (k * k) };
   }
 
   // Colour channels, clearest separation first. A glowing blue digit is a smudge in blue but crisp in red.
@@ -194,6 +194,21 @@ const SegReader = (() => {
       list.push(c);
     }
     return list;
+  }
+
+  /* A round button symbol, such as a power icon, can be as bright and nearly as tall as the digits.
+     Unlike a digit it is about as wide as it is tall, touches the middle of its sides and leaves its corners empty. */
+  function isRound(c, w) {
+    const ratio = c.w / c.h;
+    if (ratio < .76 || ratio > 1.32 || c.h < 8) return false;
+    const e = Math.max(1, Math.round(Math.min(c.w, c.h) * .15)), corner = [0, 0, 0, 0], side = [0, 0, 0, 0];
+    for (const p of c.px) {
+      const x = p % w - c.x0, y = ((p / w) | 0) - c.y0, X = c.w - 1 - x, Y = c.h - 1 - y;
+      if (y < e && x < e) corner[0]++; if (y < e && X < e) corner[1]++; if (Y < e && x < e) corner[2]++; if (Y < e && X < e) corner[3]++;
+      const midX = Math.abs(x - X) < c.w * .3, midY = Math.abs(y - Y) < c.h * .3;
+      if (x < e && midY) side[0]++; if (X < e && midY) side[1]++; if (y < e && midX) side[2]++; if (Y < e && midX) side[3]++;
+    }
+    return corner.every(n => n <= e * e * .2) && side.filter(n => n >= e).length >= 3;
   }
 
   // Runs of non-empty columns after undoing the slant, looking only at rows up to yMax(x).
@@ -288,6 +303,8 @@ const SegReader = (() => {
       }
       return !frame && c.px.length > h * h * .002;
     });
+    const round = comps.filter(c => c.h > h * .3 && isRound(c, w));
+    if (round.length) comps = comps.filter(c => !round.some(o => c.x0 >= o.x0 - 1 && c.x1 <= o.x1 + 1 && c.y0 >= o.y0 - 1 && c.y1 <= o.y1 + 1));
     if (!comps.length) return fail('empty');
     // Unlit LCD segments leave faint ghosts. Drop anything much weaker than the real digits.
     for (const c of comps) c.ink = c.px.reduce((s, p) => s + raw[p] * sign, 0) / c.px.length;
@@ -305,9 +322,20 @@ const SegReader = (() => {
     const tall = Math.max(...g.runs.map(r => r.y1 - r.y0 + 1));
     if (tall < h * .3) return fail('small');
     const size = r => r.y1 - r.y0 + 1, centre = r => (r.x0 + r.x1) / 2;
-    const cand = g.runs.filter(r => size(r) > tall * .5), near = (r, q) => Math.abs(size(r) - size(q)) < tall * .12 && Math.abs(r.y0 - q.y0) < Math.min(tall * .35, tall * .08 + Math.abs(centre(r) - centre(q)) * .25);
-    const vote = r => cand.filter(q => near(r, q)).length + size(r) / tall * .9, lead = cand.reduce((a, b) => vote(b) > vote(a) ? b : a);
-    const main = cand.filter(r => near(r, lead));
+    const near = (r, q) => Math.abs(size(r) - size(q)) < tall * .16 && Math.abs(r.y0 - q.y0) < Math.min(tall * .35, tall * .08 + Math.abs(centre(r) - centre(q)) * .25);
+    // Each shape stands as it is or, if a small piece floats above the rest of it, also without that piece.
+    const cand = [];
+    g.runs.forEach((r, id) => {
+      if (size(r) < tall * .5) return;
+      cand.push({ ...r, id });
+      const lit = y => { for (let x = r.x0; x <= r.x1; x++) { const X = Math.round(x - g.pad + g.shear * (h / 2 - y)); if (X >= 0 && X < w && bin[y * w + X]) return true; } return false; };
+      let a = r.y0; while (a <= r.y1 && lit(a)) a++;
+      let b = a; while (b <= r.y1 && !lit(b)) b++;
+      if (a - r.y0 < size(r) * .4 && r.y1 - b > size(r) * .5) cand.push({ ...r, id, y0: b, less: 1 });
+    });
+    const agree = r => { const by = {}; for (const q of cand) if ((q.id !== r.id || q === r) && near(r, q) && (!by[q.id] || by[q.id].less)) by[q.id] = q; return Object.values(by); };
+    const vote = r => agree(r).length + size(r) / tall * .9, lead = cand.reduce((a, b) => vote(b) > vote(a) ? b : a);
+    const main = agree(lead);
     const mid = a => a.sort((p, q) => p - q)[a.length >> 1];
     const D = mid(main.map(size));
     // The row may still run slightly uphill or downhill, so the top is a line and not a level.
@@ -349,7 +377,7 @@ const SegReader = (() => {
         }
       } else if (!boxes.length && rh < D * .25 && rw > D * .2 && rw < D * .75 && Math.abs(cy - (top + base) / 2) < D * .15) neg = true;
       // Something as tall as a digit that does not line up: better no reading than one with a digit missing.
-      else if (rh > D * .6) missed = true;
+      else if (rh > D * .5) missed = true;
     }
     if (!boxes.length) return fail('empty');
     const tone = (x, y) => {
@@ -389,7 +417,7 @@ const SegReader = (() => {
     const flat = (c, reach) => flats[c + '-' + reach] ??= flatten(chans.find(e => e.c === c).g, w, h, reach);
     const run = k => ({ ...parse(flat(k.c, k.reach), w, h, k.sign, k.lift), k });
     if (memo.k && (!sign || memo.k.sign === sign)) { const r = run(memo.k); if (r.conf > .7) return r; }
-    const all = [], main = chans.filter(e => e.s > chans[0].s * .08);
+    const all = [], main = chans.filter(e => e.s >= chans[0].s * .08);
     const pass = (reach, lifts, signs) => { for (const e of main) for (const lift of lifts) for (const sg of signs) all.push(run({ c: e.c, reach, lift, sign: sg })); };
     pass(.55, [0], sign ? [sign] : [-1, 1]);
     let top = all.reduce((a, b) => b.conf > a.conf ? b : a);
@@ -470,7 +498,7 @@ const SegReader = (() => {
     const t = lo + (hi - lo) * .5, on = new Uint8Array(n);
     // Thicken by a pixel so the segments of one digit join up.
     for (let Y = 0; Y < h; Y++) for (let X = 0; X < w; X++) if (v[Y * w + X] > t) for (let d = -1; d <= 1; d++) for (let e = -1; e <= 1; e++) if (!d || !e) { const a = X + d, b = Y + e; if (a >= 0 && b >= 0 && a < w && b < h) on[b * w + a] = 1; }
-    const parts = components(on, w, h).filter(c => c.x0 > 0 && c.y0 > 0 && c.x1 < w - 1 && c.y1 < h - 1 && c.h > U * .55 && c.h < U * 2.1 && c.w < U * 7 && c.px.length > U * 2.5);
+    const parts = components(on, w, h).filter(c => c.x0 > 0 && c.y0 > 0 && c.x1 < w - 1 && c.y1 < h - 1 && c.h > U * .55 && c.h < U * 2.1 && c.w < U * 7 && c.px.length > U * 2.5 && !isRound(c, w));
     if (!parts.length) return null;
     const gap = c => Math.hypot(Math.max(0, c.x0 - tx, tx - c.x1), Math.max(0, c.y0 - ty, ty - c.y1));
     const seed = parts.reduce((a, b) => gap(b) < gap(a) ? b : a);
@@ -514,7 +542,7 @@ const SegReader = (() => {
       best.u = (u0 + u1) / 2; best.q = (y0 + y1) / 2 - best.off; best.W = u1 - u0 + 1; best.H = y1 - y0 + 2;
     }
     const s = Math.sin(best.a), co = Math.cos(best.a);
-    return { x: x0 + (best.u * co - best.q * s) / k, y: y0 + (best.u * s + best.q * co) / k, H: (best.H - 1) / k, W: best.W / k, a: best.a };
+    return { x: x0 + (best.u * co - best.q * s) / k, y: y0 + (best.u * s + best.q * co) / k, H: (best.H - 1) / k, W: best.W / k, a: best.a, rgb: seed.rgb };
   }
 
   // Corners of a box with some breathing room around the digits.
@@ -538,7 +566,7 @@ const SegReader = (() => {
 
   // Follows a box from frame to frame and copes with short losses.
   class Follower {
-    constructor(box, t) { this.b = { ...box }; this.sign = box.sign; this.vx = this.vy = 0; this.seen = this.t = t; }
+    constructor(box, t) { this.b = { ...box }; this.sign = box.sign; this.vx = this.vy = 0; this.seen = this.t = this.good = t; this.queue = null; this.dot = false; }
     get lost() { return this.t - this.seen; }
     step(src, sw, sh, t) {
       const b = this.b, dt = Math.min(.2, Math.max(.001, t - this.t)), gone = t - this.seen;
@@ -546,7 +574,8 @@ const SegReader = (() => {
       const px = b.x + (gone < .3 ? this.vx * dt : 0), py = b.y + (gone < .3 ? this.vy * dt : 0);
       const n = cluster(src, sw, sh, px, py, b.H, this.sign, 1.2 + Math.min(1.5, gone * 2), b);
       const right = q => ({ x: q.x + Math.cos(q.a) * q.W / 2, y: q.y + Math.sin(q.a) * q.W / 2 });
-      if (n) {
+      // A sudden change of colour means this is another display, such as a red timer.
+      if (n && (!b.rgb || n.rgb.every((e, i) => Math.abs(e - b.rgb[i]) < 110))) {
         // Digits come and go on the left, so the right end is what must stay put.
         const p = right({ ...b, x: px, y: py }), q = right(n), off = Math.hypot(p.x - q.x, p.y - q.y) / b.H, size = n.H / b.H;
         if (off < 1.6 + Math.min(2, gone * 3) && size > .7 && size < 1.4 && n.W < b.W + 2.2 * b.H) {
@@ -555,10 +584,37 @@ const SegReader = (() => {
           b.H += (n.H - b.H) * .15; b.a += (n.a - b.a) * .3; b.W = n.W > b.W ? n.W : b.W + (n.W - b.W) * .3;
           // Keep the right end where it was found and let width and tilt settle smoothly.
           b.x = q.x - Math.cos(b.a) * b.W / 2; b.y = q.y - Math.sin(b.a) * b.W / 2;
+          b.rgb = n.rgb.map((e, i) => b.rgb ? b.rgb[i] * .95 + e * .05 : e);
           this.seen = t; return true;
         }
       }
       if (gone < .3) { b.x = px; b.y = py; }
+      return false;
+    }
+    // Out of sight, or on something that cannot be read: time to search the whole picture again.
+    get stuck() { return this.t - this.seen > .8 || this.t - this.good > 2.5; }
+    /* Search outwards from the last place, a few spots per call so the picture stays smooth.
+       Only a readable number of about the same size and colour counts, with a decimal point if there was one,
+       so that the timer next to the weight is not picked up instead. */
+    search(src, sw, sh, spots = 4) {
+      const b = this.b;
+      if (!this.queue || !this.queue.length) {
+        this.queue = [];
+        for (let y = b.H * .8; y < sh; y += b.H * 1.5) for (let x = b.H; x < sw; x += b.H * 2) this.queue.push([x, y]);
+        const d = q => Math.hypot(q[0] - b.x, q[1] - b.y);
+        this.queue.sort((p, q) => d(q) - d(p));
+        this.queue.push([b.x, b.y]);
+      }
+      while (spots-- && this.queue.length) {
+        const [x, y] = this.queue.pop();
+        let n = cluster(src, sw, sh, x, y, b.H, this.sign, 1.3);
+        if (!n || n.H < b.H * .5 || n.H > b.H * 2 || (b.rgb && n.rgb.some((e, i) => Math.abs(e - b.rgb[i]) > 90))) continue;
+        n = cluster(src, sw, sh, n.x, n.y, n.H, this.sign, .8, n) || n;
+        const g = grab(src, sw, sh, corners(n)), r = read(g.px, g.w, g.h, this.sign);
+        if (!r.ok || r.conf < .45 || (this.dot && r.dec === null)) continue;
+        Object.assign(b, n); this.vx = this.vy = 0; this.seen = this.good = this.t; this.queue = null;
+        return true;
+      }
       return false;
     }
     corners() { return corners(this.b); }
@@ -685,23 +741,39 @@ press('hand', () => {
   sel = 'hand'; follower = null; msg('Drag the corners close around the digits and keep the phone still.'); frame(); keep();
 });
 const wantSign = () => ({ light: 1, dark: -1, auto: 0 })[$('sign').value];
-// Tap: find the number under the finger and start following it.
+// Tap: find the number under the finger and start following it. One blurred or badly exposed
+// frame should not make a tap fail, so it is tried again on the next frames for a moment.
+let want = null;
 function pick(p) {
   const L = layout(); if (!L) return;
-  const k = L.w / L.sw, x = (p.x - L.left) / k, y = (p.y - L.top) / k, b = SegReader.locate(L.el, L.sw, L.sh, x, y, 22 / k, wantSign());
-  if (!b) { msg('No number found there. Tap right on the digits, or pinch to zoom in first.'); return; }
-  const other = follower === null || Math.hypot(b.x - follower.b.x, b.y - follower.b.y) > b.H * 2;
-  follower = new SegReader.Follower(b, now); sel = 'follow'; memo = {}; misses = 0;
+  const k = L.w / L.sw;
+  want = { x: (p.x - L.left) / k, y: (p.y - L.top) / k, unit: 22 / k, until: performance.now() + 1200, next: 0, best: null };
+  tryPick();
+}
+function tryPick() {
+  if (!want || performance.now() < want.next) return;
+  const L = layout(); if (!L) return;
+  const b = SegReader.locate(L.el, L.sw, L.sh, want.x, want.y, want.unit, wantSign()), late = performance.now() > want.until;
+  if (b && (!want.best || b.score > want.best.score)) want.best = b;
+  if (!(b && b.r.ok) && !late) { want.next = performance.now() + 120; $('stat').textContent = 'Looking for the number'; return; }
+  const got = b && b.r.ok ? b : b || want.best; want = null;
+  if (!got) { msg('No number found there. Tap right on the digits, or pinch to zoom in first.'); return; }
+  const other = follower === null || Math.hypot(got.x - follower.b.x, got.y - follower.b.y) > got.H * 2;
+  follower = new SegReader.Follower(got, now); sel = 'follow'; memo = {}; misses = 0;
   // Another number was chosen, so earlier readings no longer apply.
   if (other && !(run && !run.end)) { tracker.reset(); raw = null; recent = []; }
-  msg(b.r.ok ? '' : 'Following. The digits are hard to read, so try moving a little closer.');
+  hard = !got.r.ok;
+  msg(hard ? 'Following. The digits are hard to read, so try moving a little closer.' : '');
   toQuad(L); frame();
 }
+let hard = false;
 const toQuad = L => { quad = follower.corners().map(c => ({ x: c.x / L.sw, y: c.y / L.sh })); };
 function follow(t) {
   if (sel !== 'follow' || !follower) return;
   const L = layout(); if (!L) return;
-  follower.step(L.el, L.sw, L.sh, t); toQuad(L);
+  follower.step(L.el, L.sw, L.sh, t);
+  if (follower.stuck && follower.search(L.el, L.sw, L.sh)) memo = {};
+  toQuad(L);
   // When zoomed in, glide the view along before the number leaves it.
   if (view.k > 1 && !fingers.size && follower.lost < .3) {
     const c = centre(), hx = L.W / L.w * .22, hy = L.H / L.h * .2, dx = c.x - view.x, dy = c.y - view.y;
@@ -718,6 +790,8 @@ function grip(i) {
 }
 $('ov').addEventListener('pointerdown', e => {
   if (e.button) return;
+  // A first finger means no other is down. Forget any whose lift the browser never reported.
+  if (e.isPrimary) fingers.clear();
   fingers.set(e.pointerId, spot(e));
   try { $('ov').setPointerCapture(e.pointerId); } catch {}
   e.preventDefault();
@@ -814,13 +888,17 @@ function readFrame(t) {
   if (sel === 'follow' && follower.lost > .25) { misses++; return; }
   const g = SegReader.grab(src, sw, sh, quad.map(p => ({ x: p.x * sw, y: p.y * sh })));
   const r = look(g);
+  if (r.ok && follower) {
+    follower.good = t; if (r.dec !== null) follower.dot = true;
+    if (hard) { hard = false; msg(''); }
+  }
   const got = tracker.push(t, r, $('dec').value);
   if (got) { lastGood = t; misses = 0; accept(t, got.value, got.jump); } else misses++;
   return { g, r };
 }
 function seen(got) {
   if (sel === 'none') { $('stat').textContent = 'Tap the weight in the picture'; return; }
-  if (sel === 'follow' && follower.lost > .4) { $('stat').textContent = follower.lost > 3 ? 'Lost the number: tap it again' : 'Looking for the number'; return; }
+  if (sel === 'follow' && follower.lost > .4) { $('stat').textContent = follower.lost > 6 ? 'Looking for the number. You can also tap it' : 'Looking for the number'; return; }
   if (!got) return;
   const { g, r } = got;
   const c = $('bin'); if (c.width !== g.w) c.width = g.w; c.height = g.h;
@@ -935,7 +1013,7 @@ const note = s => { $('note').textContent = s; }, msg = s => { $('msg').textCont
 
 /* ---------- controls ---------- */
 function clear() { run = null; recent = []; beeped = false; hover = null; note(''); }
-function fresh() { clear(); offset = 0; raw = null; lastGood = now; memo = {}; misses = 0; if (follower) follower.t = follower.seen = now; tracker.reset(); }
+function fresh() { clear(); offset = 0; raw = null; lastGood = now; memo = {}; misses = 0; if (follower) follower.t = follower.seen = follower.good = now; tracker.reset(); }
 $('go').onclick = () => { sound(); if (!run) begin(now, raw === null ? [] : [{ t: now, w: raw - offset }]); else if (run.end) clear(); else stop(now - run.t0); show(); draw(); };
 $('zero').onclick = () => { if (raw === null) return; const d = raw - offset; offset = raw; for (const p of recent) p.w -= d; if (run && !run.end) run.base -= d; show(); };
 $('reset').onclick = () => { if (mode === 'demo') { swayFrom -= demoT; demoT = now = 0; } if (mode === 'file') { video.currentTime = 0; video.play(); now = 0; } fresh(); show(); draw(); };
@@ -955,7 +1033,7 @@ saver.then(d => {
 
 let wake = null;
 const keepAwake = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch {} };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'cam') keepAwake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'cam') { keepAwake(); movedAt = performance.now() - 1500; } });
 
 let fileUrl = '';
 function setMode(m) {
@@ -966,17 +1044,36 @@ function setMode(m) {
   sim.hidden = m !== 'demo'; video.hidden = m === 'demo';
   quad = (m === 'demo' ? DEMO_Q : store.get('frame', START_Q)).map(p => ({ ...p }));
   view = m === 'demo' ? { k: 1, x: .5, y: .5 } : { k: 1, x: .5, y: .5, ...store.get('view', {}) };
-  sel = 'none'; follower = null;
+  sel = 'none'; follower = null; want = null;
   fresh(); frame(); show(); draw();
 }
 $('demo').onclick = () => { setMode('demo'); prefill(); msg('Demo scale, swaying like a phone in your hand. The frame follows the number.'); };
+const openCamera = () => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+// Phones stop the camera when the screen locks or another app takes it. Bring the picture back without a reload.
+let movedAt = 0, reviving = false;
+async function revive() {
+  if (reviving || document.hidden || mode !== 'cam') return;
+  reviving = true;
+  try {
+    const track = stream?.getVideoTracks()[0];
+    if (!track || track.readyState === 'ended' || track.muted || !video.paused) {
+      const s = await openCamera();
+      if (mode !== 'cam') { s.getTracks().forEach(t => t.stop()); return; }
+      stream?.getTracks().forEach(t => t.stop()); stream = s; video.srcObject = s;
+    }
+    await video.play();
+    if (camStopped) { camStopped = false; msg(''); }
+  } catch { camStopped = true; msg('The camera stopped. Tap Live camera twice to start it again.'); }
+  finally { reviving = false; movedAt = performance.now(); }
+}
+let camStopped = false;
 $('cam').onclick = async () => {
   if (mode === 'cam') { setMode('demo'); prefill(); msg('Camera off. This is the demo scale again.'); return; }
   sound();
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw { name: 'NotAllowedError' };
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    setMode('cam'); stream = s; video.removeAttribute('src'); video.srcObject = s; await video.play(); keepAwake();
+    const s = await openCamera();
+    setMode('cam'); movedAt = performance.now(); camStopped = false; stream = s; video.removeAttribute('src'); video.srcObject = s; await video.play(); keepAwake();
     msg('Tap the weight on your scale. Pinch to zoom in if the digits are small.');
   } catch (e) {
     msg(e?.name === 'NotFoundError' ? 'No camera found on this device. You can use a recorded video.'
@@ -1007,8 +1104,11 @@ function tick(ts) {
     const t = mode === 'file' ? video.currentTime : ts / 1000;
     if (mode === 'file' && t < now - .5) { now = t; fresh(); }
     now = t;
-    if (video.currentTime !== shown) { shown = video.currentTime; follow(now); }
+    if (video.currentTime !== shown) { shown = video.currentTime; if (stream?.getVideoTracks()[0]?.readyState !== 'ended') movedAt = ts; follow(now); }
   }
+  if (mode === 'cam' && stream?.getVideoTracks()[0]?.readyState === 'ended') movedAt = Math.min(movedAt, ts - 1500);
+  if (mode === 'cam' && ts - movedAt > 2500) { movedAt = ts; revive(); }
+  tryPick();
   if (ts - busyAt < 95) return;
   busyAt = ts;
   let r = null;
@@ -1023,14 +1123,14 @@ function prefill() {
   now = 0; drawDemo(demoWeight(0), 0);
   const c = centre(), b = SegReader.locate(sim, 960, 720, c.x * 960, c.y * 720, 54, 1);
   if (b) { follower = new SegReader.Follower(b, 0); sel = 'follow'; } else sel = 'hand';
-  for (; now < 64; now += POURS.some(([a, b]) => now > a - 1 && now < b + 1) ? .2 : .6) { drawDemo(demoWeight(now), 0); follower && (follower.t = follower.seen = now); readFrame(now); }
+  for (; now < 64; now += POURS.some(([a, b]) => now > a - 1 && now < b + 1) ? .2 : .6) { drawDemo(demoWeight(now), 0); follower && (follower.t = follower.seen = follower.good = now); readFrame(now); }
   demoT = swayFrom = now; demoAt = performance.now(); show(); draw();
 }
 
 setMode('demo'); prefill();
 const ro = new ResizeObserver(() => { frame(); draw(); }); ro.observe(stage); ro.observe($('wt'));
 requestAnimationFrame(tick);
-window.__scale = { get state() { return { mode, raw, offset, now, run, quad, view, dec: places() }; }, setQuad(q) { quad = q; sel = 'hand'; follower = null; frame(); }, get sel() { return sel; }, get follower() { return follower; }, truth: demoWeight };
+window.__scale = { get state() { return { mode, raw, offset, now, run, quad, view, dec: places() }; }, setQuad(q) { quad = q; sel = 'hand'; follower = null; frame(); }, get sel() { return sel; }, get follower() { return follower; }, get stream() { return stream; }, truth: demoWeight };
 }
 </script>
 </body>
