@@ -7,16 +7,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0a0d);--ink:light-dark(#2a0a10,#ffe9e5);--soft:light-dark(#76505a,#d3a6a6);--line:light-dark(#efd9d6,#47232a);--tint:light-dark(#ffeae6,#33141a);--cherry:light-dark(#b0122f,#8f0f27);--mark:light-dark(#b0122f,#ff7d86);--goal:light-dark(#2a0a10,#ffe9e5)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0a0d);--ink:light-dark(#2a0a10,#ffe9e5);--soft:light-dark(#76505a,#d3a6a6);--line:light-dark(#efd9d6,#47232a);--tint:light-dark(#ffeae6,#33141a);--cherry:light-dark(#b0122f,#8f0f27);--mark:light-dark(#b0122f,#ff7d86)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big,.fig b{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
-h1{font-size:32px}h2{font-size:22px}p{margin:0}
+h1,h2{font-size:22px}p{margin:0}
 [hidden]{display:none!important}
-header,section{padding-inline:max(16px,calc((100vw - 1180px)/2))}
-header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:16px 14px}
-button,.file,select,input[type=number]{font:500 16px/1 Barlow,system-ui,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 16px}
+footer,section{padding-inline:max(16px,calc((100vw - 1180px)/2))}
+footer{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:16px max(24px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+button,.file,select{font:500 16px/1 Barlow,system-ui,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 16px}
 button,.file{cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 :focus-visible,.file:focus-within{outline:3px solid var(--mark);outline-offset:2px}
 .src{display:flex;gap:8px;flex-wrap:wrap}.src [aria-pressed=true],.src .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -27,26 +27,24 @@ main{display:block}
 #stage{position:relative;aspect-ratio:4/3;overflow:hidden;background:#12060a;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage.live{aspect-ratio:1}
 #stage video,#stage>canvas{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none}
-#tools{display:grid;grid-template-columns:1fr 72px 72px;gap:8px;padding:10px 16px;background:#12060a}#tools button{background:transparent;color:#fff;border-color:#ffffff70;padding:0 14px}#tools button:disabled{opacity:.4}#tools [aria-pressed=true]{background:#fff;color:#12060a}#tools .z{padding:0;font-size:26px}
+#tools{display:grid;grid-template-columns:1fr 64px 64px;gap:8px;padding:10px 16px;background:#12060a}#tools button{min-height:52px;background:transparent;color:#fff;border-color:#ffffff70;padding:0 14px}#tools button:disabled{opacity:.4}#tools #go{background:#fff;color:#8f0f27;border-color:#fff;font-weight:600;font-size:18px}#tools .z{padding:0;font-size:26px}
 #ov{position:absolute;inset:0;width:100%;height:100%}
-#ov .q{fill:transparent;stroke:#fff;stroke-width:2.5;cursor:move;touch-action:none}
-#ov.follow .q{stroke-width:3;pointer-events:none;stroke-linejoin:round}#ov.follow .h,#ov.follow .k,#ov.none *{display:none}#ov.gone .q{stroke-dasharray:6 6;opacity:.7}
+#ov{touch-action:none}#ov .q{fill:none;stroke:#fff;stroke-width:3;stroke-linejoin:round;pointer-events:none}
+#ov.none *{display:none}#ov.gone .q{stroke-dasharray:6 6;opacity:.7}
 #ov .shade{fill:#12060a;fill-opacity:.25;pointer-events:none}
-#ov .h{fill:transparent;touch-action:none;cursor:grab}#ov .k{fill:#fff;stroke:#b0122f;stroke-width:3;pointer-events:none}
 #msg{position:absolute;inset:12px 12px auto;background:#12060ae0;color:#fff;border-radius:8px;padding:10px 14px;font-size:15px;line-height:1.4}
 #out{padding:clamp(16px,2.4vw,32px);display:flex;flex-direction:column;justify-content:space-between;gap:16px}
 .big{font-size:clamp(76px,11vw,136px);font-variant-numeric:tabular-nums;line-height:.9;white-space:nowrap}.big small{font-size:.36em;font-weight:500;margin-left:.12em}
-.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .fig b{display:block;font-size:32px;font-variant-numeric:tabular-nums}.fig span{font-size:15px;color:#ffdcd8}
-#goalbar{height:8px;border-radius:4px;background:#ffffff38;overflow:hidden}#goalbar i{display:block;height:100%;width:0;background:#fff}
-.acts{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px}
-.acts button{background:transparent;border-color:#ffffff80;color:#fff;padding:0 8px}.acts #go{background:#fff;color:#8f0f27;border-color:#fff;font-weight:600}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts button{background:transparent;border-color:#ffffff80;color:#fff;padding:0 8px}
 #top :focus-visible{outline-color:#fff}
 #see{display:flex;gap:14px;align-items:center;font-size:15px;color:#ffdcd8}
 #see canvas{height:44px;max-width:55%;border-radius:4px;background:#fff;flex:none}
 #set{background:var(--tint);padding-block:14px}
 #set>div{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end}
-#set label{display:grid;gap:4px;font-size:15px;line-height:20px}#set input[type=number]{width:96px}#set select{padding-right:8px}
+#set label{display:grid;gap:4px;font-size:15px;line-height:20px}#set select{padding-right:8px}
 #set .c{display:flex;align-items:center;gap:8px;min-height:44px}#set .c input{width:22px;height:22px;accent-color:var(--mark)}
 #charts{padding-block:26px 20px}
 .ch{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline;margin-bottom:6px}.ch span{color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
@@ -55,46 +53,33 @@ svg text{fill:var(--soft);font:14px Barlow,system-ui,sans-serif}
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.row p{color:var(--soft);font-size:15px}
 #help{padding-block:22px 40px;border-top:1px solid var(--line)}
 #help ul{margin:10px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px 32px}#help b{display:block}
-@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}#out{gap:12px}.figs b{font-size:28px}h1{font-size:28px}header{padding-block:12px}.src{width:100%}.src>*{flex:1;padding:0 8px;white-space:nowrap}}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}#out{gap:12px}.figs b{font-size:28px}.src{width:100%}.src>*{flex:1;padding:0 8px;white-space:nowrap}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Camera coffee scale</h1>
-  <div class="src" role="group" aria-label="What to read from">
-    <button id="cam" aria-pressed="false">Live camera</button>
-    <label class="file" id="fileL">Use a video<input id="file" type="file" accept="video/*"></label>
-    <button id="demo" aria-pressed="true">Demo</button>
-  </div>
-</header>
 <main>
 <section id="top"><div class="wrap">
   <div><div id="stage">
     <canvas id="sim" width="960" height="720"></canvas>
     <video id="vid" muted playsinline hidden></video>
     <svg id="ov" aria-label="Frame around the scale display"></svg>
-    <p id="msg" role="status">Demo scale, swaying like a phone in your hand. The frame follows the number.</p>
+    <p id="msg" role="status">Allow the camera to begin.</p>
   </div>
-  <div id="tools"><button id="hand" aria-pressed="false">Adjust by hand</button><button class="z" id="zout" aria-label="Zoom out">−</button><button class="z" id="zin" aria-label="Zoom in">+</button></div></div>
+  <div id="tools"><button id="go">Start</button><button class="z" id="zout" aria-label="Zoom out">−</button><button class="z" id="zin" aria-label="Zoom in">+</button></div></div>
   <div id="out">
     <div class="big"><span id="w">–</span><small>g</small></div>
     <div class="figs">
       <div class="fig"><b id="time">0:00</b><span>Brew time</span></div>
       <div class="fig"><b id="flow">0.0</b><span>Flow, g/s</span></div>
-      <div class="fig"><b id="left">–</b><span id="leftL">To target, g</span></div>
     </div>
-    <div id="goalbar"><i></i></div>
     <div id="see"><canvas id="bin" width="160" height="80" aria-hidden="true"></canvas><span id="stat">Looking for digits</span></div>
-    <div class="acts"><button id="go">Start</button><button id="zero">Zero</button><button id="reset">Reset</button></div>
+    <div class="acts"><button id="zero">Zero</button><button id="reset">Reset</button></div>
   </div>
 </div></section>
 <section id="set"><div>
-  <label for="dose">Coffee, g<input id="dose" type="number" inputmode="decimal" min="1" step="0.1" value="18"></label>
-  <label for="ratio">Water per gram<input id="ratio" type="number" inputmode="decimal" min="1" step="0.1" value="16"></label>
   <label for="dec">Decimals on display<select id="dec"><option value="auto">Detect</option><option value="0">None (125)</option><option value="1">One (12.5)</option><option value="2">Two (1.25)</option></select></label>
   <label for="sign">Digits<select id="sign"><option value="light">Light on dark</option><option value="dark">Dark on light</option><option value="auto">Detect</option></select></label>
   <label class="c" for="auto"><input id="auto" type="checkbox" checked>Start when pouring begins</label>
-  <label class="c" for="beep"><input id="beep" type="checkbox">Beep at target</label>
 </div></section>
 <section id="charts">
   <div class="ch"><h2>Weight, g</h2><span id="tip"></span></div>
@@ -109,9 +94,17 @@ svg text{fill:var(--soft);font:14px Barlow,system-ui,sans-serif}
     <li><b>Tap the weight</b>The frame snaps to the number and follows it while you hold the phone. Pinch to zoom in first if the digits are small.</li>
     <li><b>If it lets go</b>Point back at the scale and it usually catches on again. If not, tap the number once more.</li>
     <li><b>Check the black and white strip</b>It shows what the reader sees. Clean, separate digits there mean a good reading.</li>
-    <li><b>If the number will not lock</b>Tilt the phone to clear reflections, or move closer. Adjust by hand lets you place the four corners yourself.</li>
+    <li><b>If the number will not lock</b>Tilt the phone to clear reflections, or move closer.</li>
   </ul>
 </section>
+<footer>
+  <h1>Camera coffee scale</h1>
+  <div class="src" role="group" aria-label="What to read from">
+    <button id="cam" aria-pressed="true">Live camera</button>
+    <label class="file" id="fileL">Use a video<input id="file" type="file" accept="video/*"></label>
+    <button id="demo" aria-pressed="false">Demo</button>
+  </div>
+</footer>
 </main>
 <script>
 /* Seven-segment display reader.
@@ -726,24 +719,23 @@ const SegReader = (() => {
 const $ = id => document.getElementById(id), video = $('vid'), sim = $('sim'), stage = $('stage');
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ccs-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('ccs-' + k, JSON.stringify(v)); } catch {} } };
 const DEMO_Q = [{ x: .285, y: .555 }, { x: .715, y: .555 }, { x: .715, y: .765 }, { x: .285, y: .765 }];
-const START_Q = [{ x: .2, y: .38 }, { x: .8, y: .38 }, { x: .8, y: .62 }, { x: .2, y: .62 }];
 const tracker = new SegReader.Tracker();
-// How the number was chosen: 'none' yet, 'follow' after a tap, or 'hand' with fixed corners.
+// 'none' until the number is tapped, then 'follow'.
 let sel = 'none', follower = null, memo = {};
-let mode = 'demo', quad = DEMO_Q.map(p => ({ ...p })), stream = null, audio = null;
+let mode = 'cam', quad = DEMO_Q.map(p => ({ ...p })), stream = null;
 let offset = 0, raw = null, lastGood = 0;
 let run = null;            // {t0, pts: [{t, w}], end}
 let recent = [];           // accepted readings before and during a brew, for flow and auto start
-let beeped = false, misses = 0;
+let misses = 0;
 
 /* ---------- settings ---------- */
-const fields = ['dose', 'ratio', 'dec', 'sign', 'auto', 'beep'];
+const fields = ['dec', 'sign', 'auto'];
 for (const f of fields) {
   const e = $(f), v = store.get(f, null), box = e.type === 'checkbox';
   if (v !== null) box ? e.checked = v : e.value = v;
-  e.addEventListener('input', () => { store.set(f, box ? e.checked : e.value); if (f === 'beep') sound(); if (f === 'dec') tracker.reset(); if (f === 'sign') memo = {}; show(); draw(); });
+  e.addEventListener('input', () => { store.set(f, box ? e.checked : e.value); if (f === 'dec') tracker.reset(); if (f === 'sign') memo = {}; show(); draw(); });
 }
-const target = () => { const t = +$('dose').value * +$('ratio').value; return t > 0 ? t : 0; };
+
 
 /* ---------- picture geometry ----------
    The frame's corners are fractions of the picture, so it stays on the display while the view zooms.
@@ -766,11 +758,9 @@ function frame() {
   L.el.style.width = L.sw * L.fit + 'px'; L.el.style.height = L.sh * L.fit + 'px';
   L.el.style.transform = `translate(${L.left}px,${L.top}px) scale(${view.k})`;
   const P = quad.map(p => [L.left + p.x * L.w, L.top + p.y * L.h]), d = 'M' + P.map(p => p.map(n => n.toFixed(1)).join()).join('L') + 'Z';
-  if (!ov.firstChild) ov.innerHTML = '<path class="shade" fill-rule="evenodd"/><path class="q"/>' + [0, 1, 2, 3].map(i => `<circle class="k" r="8"/><circle class="h" r="24" data-i="${i}"/>`).join('');
+  if (!ov.firstChild) ov.innerHTML = '<path class="shade" fill-rule="evenodd"/><path class="q"/>';
   ov.children[0].setAttribute('d', `M0 0H${L.W}V${L.H}H0Z${d}`); ov.children[1].setAttribute('d', d);
-  P.forEach((p, i) => { for (const j of [2 + i * 2, 3 + i * 2]) { ov.children[j].setAttribute('cx', p[0]); ov.children[j].setAttribute('cy', p[1]); } });
-  ov.classList.toggle('follow', sel === 'follow'); ov.classList.toggle('none', sel === 'none'); ov.classList.toggle('gone', !!follower && follower.lost > .4);
-  $('hand').setAttribute('aria-pressed', sel === 'hand');
+  ov.classList.toggle('none', sel === 'none'); ov.classList.toggle('gone', !!follower && follower.lost > .4);
   $('zin').disabled = view.k >= MAXZOOM; $('zout').disabled = view.k <= minZoom(L) + .001;
 }
 // Zoom so that the picture point under (sx, sy) on the stage ends up under (tx, ty).
@@ -781,14 +771,13 @@ function zoomAt(from, k, sx, sy, tx = sx, ty = sy) {
   view.x = px - (tx - L.W / 2) / (L.sw * L.fit * view.k); view.y = py - (ty - L.H / 2) / (L.sh * L.fit * view.k);
   frame();
 }
-const keep = () => { if (mode !== 'demo' && sel === 'hand') { store.set('frame', quad); store.set('view', view); } };
 const centre = () => ({ x: quad.reduce((s, p) => s + p.x, 0) / 4, y: quad.reduce((s, p) => s + p.y, 0) / 4 });
 // The buttons zoom towards the frame when it is in view.
 function step(f) {
   const L = layout(); if (!L) return;
   const c = sel === 'none' ? view : centre(), x = L.left + c.x * L.w, y = L.top + c.y * L.h;
   if (f > 1 && x > 0 && x < L.W && y > 0 && y < L.H) { view.x = c.x; view.y = c.y; }
-  view.k = Math.max(minZoom(L), Math.min(MAXZOOM, view.k * f)); frame(); keep();
+  view.k = Math.max(minZoom(L), Math.min(MAXZOOM, view.k * f)); frame();
 }
 // Act when the finger lifts: some browsers drop the click that follows straight after a drag or pinch.
 function press(id, fn) {
@@ -797,17 +786,6 @@ function press(id, fn) {
   $(id).addEventListener('click', () => { if (performance.now() - at > 700) fn(); });
 }
 press('zin', () => step(1.5)); press('zout', () => step(1 / 1.5));
-press('hand', () => {
-  const L = layout(); if (!L) return;
-  if (sel === 'hand') { sel = 'none'; msg('Tap the weight in the picture.'); return frame(); }
-  const c = centre(), x = L.left + c.x * L.w, y = L.top + c.y * L.h;
-  // Start from the followed frame when there is one in view, otherwise from the middle of the picture.
-  if (sel === 'none' || x < 0 || y < 0 || x > L.W || y > L.H) {
-    const a = .32 * L.W / L.w, b = .16 * L.H / L.h;
-    quad = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([x, y]) => ({ x: view.x + x, y: view.y + y }));
-  }
-  sel = 'hand'; follower = null; msg('Drag the corners close around the digits and keep the phone still.'); frame(); keep();
-});
 const wantSign = () => ({ light: 1, dark: -1, auto: 0 })[$('sign').value];
 // Tap: find the number under the finger and start following it. One blurred or badly exposed
 // frame should not make a tap fail, so it is tried again on the next frames for a moment.
@@ -851,10 +829,10 @@ function follow(t) {
 }
 const fingers = new Map(); let drag = null, tapAt = null;
 const spot = e => { const b = stage.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-function grip(i) {
+function grip() {
   const v = [...fingers.values()], from = { ...view };
   drag = v.length > 1 ? { pinch: true, from, x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2, d: Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) || 1 }
-    : v.length ? { i, from, x: v[0].x, y: v[0].y, q: quad.map(p => ({ ...p })) } : null;
+    : v.length ? { from, x: v[0].x, y: v[0].y } : null;
 }
 $('ov').addEventListener('pointerdown', e => {
   if (e.button) return;
@@ -864,7 +842,7 @@ $('ov').addEventListener('pointerdown', e => {
   try { $('ov').setPointerCapture(e.pointerId); } catch {}
   e.preventDefault();
   tapAt = fingers.size === 1 ? { ...spot(e), t: performance.now() } : null;
-  grip(e.target.dataset.i ?? (e.target.matches('.q') ? 'all' : 'view'));
+  grip();
 });
 $('ov').addEventListener('pointermove', e => {
   if (!fingers.has(e.pointerId) || !drag) return;
@@ -875,39 +853,17 @@ $('ov').addEventListener('pointermove', e => {
     zoomAt(drag.from, drag.from.k * Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) / drag.d, drag.x, drag.y, (v[0].x + v[1].x) / 2, (v[0].y + v[1].y) / 2);
     return;
   }
-  if (drag.i === 'view') { zoomAt(drag.from, drag.from.k, drag.x, drag.y, v[0].x, v[0].y); return; }
-  let dx = (v[0].x - drag.x) / L.w, dy = (v[0].y - drag.y) / L.h;
-  const c = n => Math.max(.002, Math.min(.998, n));
-  if (drag.i !== 'all') {
-    const next = drag.q.map(p => ({ ...p })); next[drag.i] = { x: c(drag.q[drag.i].x + dx), y: c(drag.q[drag.i].y + dy) };
-    // Keep the frame convex and at least a fingertip wide so it can always be straightened and grabbed.
-    const ok = next.every((p, i) => { const a = next[(i + 1) % 4], b = next[(i + 2) % 4]; return ((a.x - p.x) * (b.y - a.y) - (a.y - p.y) * (b.x - a.x)) * L.w * L.h > 300; });
-    if (ok) quad = next;
-  } else {
-    const xs = drag.q.map(p => p.x), ys = drag.q.map(p => p.y);
-    dx = Math.max(.002 - Math.min(...xs), Math.min(.998 - Math.max(...xs), dx)); dy = Math.max(.002 - Math.min(...ys), Math.min(.998 - Math.max(...ys), dy));
-    quad = drag.q.map(p => ({ x: p.x + dx, y: p.y + dy }));
-  }
-  frame();
+  zoomAt(drag.from, drag.from.k, drag.x, drag.y, v[0].x, v[0].y);
 });
 for (const t of ['pointerup', 'pointercancel']) $('ov').addEventListener(t, e => {
   if (!fingers.delete(e.pointerId)) return;
-  if (tapAt && t === 'pointerup' && performance.now() - tapAt.t < 500 && !(sel === 'hand' && e.target.matches('.h'))) pick(tapAt);
+  if (tapAt && t === 'pointerup' && performance.now() - tapAt.t < 500) camStopped ? startCamera() : pick(tapAt);
   tapAt = null;
-  // After a pinch, a finger still down keeps moving the picture and never the frame.
-  grip('view'); keep();
+  grip(); // after a pinch, a finger still down keeps moving the picture
 });
-stage.addEventListener('wheel', e => { e.preventDefault(); const p = spot(e); zoomAt({ ...view }, view.k * Math.exp(-e.deltaY * .003), p.x, p.y); keep(); }, { passive: false });
+stage.addEventListener('wheel', e => { e.preventDefault(); const p = spot(e); zoomAt({ ...view }, view.k * Math.exp(-e.deltaY * .003), p.x, p.y); }, { passive: false });
 for (const t of ['gesturestart', 'gesturechange']) stage.addEventListener(t, e => e.preventDefault());
-// Frames saved by the first version of this page were fractions of the stage, not of the picture.
-function convertOld() {
-  const old = store.get('quad', null), z = store.get('zoom', 1), L = layout();
-  if (!L || !old || store.get('frame', null)) return;
-  const k = L.fit * z;
-  quad = old.map(p => ({ x: .5 + (p.x - .5) * L.W / (L.sw * k), y: .5 + (p.y - .5) * L.H / (L.sh * k) }));
-  view = { k: z, x: .5, y: .5 }; keep();
-}
-video.addEventListener('loadedmetadata', () => { convertOld(); frame(); });
+video.addEventListener('loadedmetadata', frame);
 video.addEventListener('resize', frame);
 
 /* ---------- demo scale: a drawn display that goes through the same reader ---------- */
@@ -974,7 +930,7 @@ function seen(got) {
   const c = $('bin'); if (c.width !== g.w) c.width = g.w; c.height = g.h;
   const im = new ImageData(g.w, g.h); for (let i = 0; i < r.bin.length; i++) { const v = r.bin[i] && r.why !== 'inverted' ? 25 : 255; im.data.set([v, v, v, 255], i * 4); }
   c.getContext('2d').putImageData(im, 0, 0);
-  const why = { contrast: 'No digits in the frame', empty: 'No digits in the frame', inverted: 'No digits in the frame', small: 'Digits too small: tighten the frame', unsure: 'Not sure: adjust the frame', shadow: 'A shadow is in the way: tighten the frame' };
+  const why = { contrast: 'No digits in the frame', empty: 'No digits in the frame', inverted: 'No digits in the frame', small: 'Digits too small: move closer', unsure: 'Not sure: tilt or move closer', shadow: 'A shadow or reflection is in the way' };
   $('stat').textContent = misses < 3 ? 'Reading steadily' : why[r.why] || 'Checking a sudden change';
 }
 function accept(t, value, jump) {
@@ -987,7 +943,6 @@ function accept(t, value, jump) {
     const poured = w - run.base;
     if (jump && prev && poured < prev.w - 15) { stop(prev.t); note('Stopped because the cup was lifted.'); return; }
     run.pts.push({ t: t - run.t0, w: poured });
-    if (target() && poured >= target() && !beeped) { beeped = true; if ($('beep').checked) ping(); }
   } else if (!run && $('auto').checked && !jump) {
     // A pour is a steady rise over a second or so; a cup being put down is a jump.
     const old = recent.find(p => t - p.t <= 2.2), k = recent.length;
@@ -1010,8 +965,8 @@ function steadyRise(pts) {
   }
   return steps >= 4 && biggest <= total * .5;
 }
-// base: what the scale showed before the pour. The curve and the target count from it; the big number never does.
-function begin(t0, pts, base = 0) { run = { t0, base, pts: pts.map(p => ({ t: p.t - t0, w: p.w - base })), end: 0 }; beeped = false; }
+// base: what the scale showed before the pour. The curve counts from it; the big number never does.
+function begin(t0, pts, base = 0) { run = { t0, base, pts: pts.map(p => ({ t: p.t - t0, w: p.w - base })), end: 0 }; }
 function stop(at) { if (run && !run.end) run.end = Math.max(.1, at); }
 
 // Flow is the slope of a straight line fitted through the last couple of seconds.
@@ -1036,28 +991,24 @@ const clock = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60
 let now = 0;
 const places = () => tracker.decimals($('dec').value);
 function show() {
-  const w = raw === null ? null : raw - offset, T = target(), poured = w === null ? 0 : run ? (run.end ? run.pts.at(-1)?.w ?? 0 : w - run.base) : w;
+  const w = raw === null ? null : raw - offset;
   // An old weight is not shown as if it were live: it fades after a moment, then gives way to a dash.
   const age = w === null ? 9 : now - lastGood;
   $('w').textContent = age > 1.5 ? '–' : (Math.abs(w) < .05 ? 0 : w).toFixed(places());
   $('w').style.opacity = age > .6 && age <= 1.5 ? .5 : 1;
   $('time').textContent = clock(run ? run.end || now - run.t0 : 0);
   $('flow').textContent = Math.max(0, now - lastGood > 2 ? 0 : slope(recent, now, 2)).toFixed(1);
-  $('left').textContent = !T ? '–' : Math.abs(T - poured).toFixed(places());
-  $('leftL').textContent = T && poured > T ? 'Over target, g' : 'To target, g';
-  $('goalbar').firstElementChild.style.width = T ? Math.max(0, Math.min(100, poured / T * 100)) + '%' : 0;
   $('go').textContent = !run ? 'Start' : run.end ? 'New brew' : 'Stop';
 }
 const nice = (max, n) => { const r = max / n, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(k => k * p).find(k => k >= r); };
 let hover = null, geo = null;
 function draw() {
-  const pts = run ? run.pts : [], fl = flows(pts), end = Math.max(30, (pts.at(-1)?.t || 0) * 1.04), T = target();
-  const L = 40, R = 14, chart = (svg, data, max, foot, goal) => {
+  const pts = run ? run.pts : [], fl = flows(pts), end = Math.max(30, (pts.at(-1)?.t || 0) * 1.04);
+  const L = 40, R = 14, chart = (svg, data, max, foot) => {
     const W = svg.clientWidth, H = svg.clientHeight, B = foot ? 24 : 8, X = t => L + t / end * (W - L - R), Y = v => H - B - v / max * (H - B - 16);
     const st = nice(max, svg.id === 'fl' ? 2 : 4), tt = [5, 10, 15, 30, 60, 120, 300].find(k => end / k <= W / 75) || 600; let s = '';
-    for (let v = 0; v <= max; v += st) if (!goal || Math.abs(Y(v) - Y(goal)) > 24) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${Y(v) + 5}" text-anchor="end">${+v.toFixed(1)}</text>`;
+    for (let v = 0; v <= max; v += st) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${Y(v) + 5}" text-anchor="end">${+v.toFixed(1)}</text>`;
     if (foot) for (let t = 0; t <= end; t += tt) s += `<text x="${X(t)}" y="${H - 3}" text-anchor="${t ? 'middle' : 'start'}">${clock(t)}</text>`;
-    if (goal) s += `<line x1="${L}" x2="${W - R}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="var(--goal)" stroke-dasharray="5 5"/><text x="${L + 6}" y="${Y(goal) - 6}" style="fill:var(--ink)">Target ${+goal.toFixed(1)} g</text>`;
     if (data.length > 1) {
       const d = data.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L');
       s += `<path d="M${X(data[0][0])} ${Y(0)}L${d}L${X(data.at(-1)[0])} ${Y(0)}Z" fill="var(--mark)" fill-opacity=".12"/><path d="M${d}" fill="none" stroke="var(--mark)" stroke-width="2" stroke-linejoin="round"/>`;
@@ -1066,11 +1017,11 @@ function draw() {
       const p = data.reduce((a, b) => Math.abs(b[0] - hover) < Math.abs(a[0] - hover) ? b : a);
       s += `<line x1="${X(p[0])}" x2="${X(p[0])}" y1="8" y2="${H - B}" stroke="var(--soft)"/><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--mark)" stroke="var(--bg)" stroke-width="2"/>`;
     }
-    if (!data.length && goal) s += `<text x="${(W + L) / 2}" y="${H / 2 + 20}" text-anchor="middle">Start pouring and the curve appears here</text>`;
+    if (!data.length && !foot) s += `<text x="${(W + L) / 2}" y="${H / 2 + 20}" text-anchor="middle">Start pouring and the curve appears here</text>`;
     svg.innerHTML = s; geo = { W, L, R, end };
   };
   const top = pts.reduce((m, p) => Math.max(m, p.w), 0), ftop = fl.reduce((m, p) => Math.max(m, p.f), 0);
-  chart($('wt'), pts.map(p => [p.t, Math.max(0, p.w)]), Math.max(20, T * 1.12, top * 1.1), false, T);
+  chart($('wt'), pts.map(p => [p.t, Math.max(0, p.w)]), Math.max(20, top * 1.1), false);
   chart($('fl'), fl.map(p => [p.t, p.f]), Math.max(4, ftop * 1.15), true);
   if (hover !== null && pts.length) {
     const p = pts.reduce((a, b) => Math.abs(b.t - hover) < Math.abs(a.t - hover) ? b : a), f = fl.length ? fl.reduce((a, b) => Math.abs(b.t - hover) < Math.abs(a.t - hover) ? b : a).f : 0;
@@ -1084,13 +1035,11 @@ for (const id of ['wt', 'fl']) {
 const note = s => { $('note').textContent = s; }, msg = s => { $('msg').textContent = s; $('msg').hidden = !s; };
 
 /* ---------- controls ---------- */
-function clear() { run = null; recent = []; beeped = false; hover = null; note(''); }
+function clear() { run = null; recent = []; hover = null; note(''); }
 function fresh() { clear(); offset = 0; raw = null; lastGood = now; memo = {}; misses = 0; if (follower) follower.t = follower.seen = follower.good = now; tracker.reset(); }
-$('go').onclick = () => { sound(); if (!run) begin(now, raw === null ? [] : [{ t: now, w: raw - offset }]); else if (run.end) clear(); else stop(now - run.t0); show(); draw(); };
+$('go').onclick = () => { if (!run) begin(now, raw === null ? [] : [{ t: now, w: raw - offset }]); else if (run.end) clear(); else stop(now - run.t0); show(); draw(); };
 $('zero').onclick = () => { if (raw === null) return; const d = raw - offset; offset = raw; for (const p of recent) p.w -= d; if (run && !run.end) run.base -= d; show(); };
 $('reset').onclick = () => { if (mode === 'demo') { swayFrom -= demoT; demoT = now = 0; } if (mode === 'file') { video.currentTime = 0; video.play(); now = 0; } fresh(); show(); draw(); };
-function sound() { if ($('beep').checked) { try { audio ??= new AudioContext(); audio.resume(); } catch {} } }
-function ping() { if (!audio) return; for (const d of [0, .25]) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 1320; g.gain.value = .25; o.connect(g).connect(audio.destination); o.start(audio.currentTime + d); o.stop(audio.currentTime + d + .14); } }
 const csv = () => 'time_s,weight_g,flow_g_per_s\n' + run.pts.map((p, i, a) => { const n = a.filter(q => Math.abs(q.t - p.t) <= 1.25); return [p.t.toFixed(2), p.w.toFixed(2), slope(n, p.t + 1.25, 2.5).toFixed(2)].join(); }).join('\n');
 $('copy').onclick = async () => { if (!run?.pts.length) return note('Nothing recorded yet.'); try { await navigator.clipboard.writeText(csv()); note(`Copied ${run.pts.length} readings.`); } catch { note('Copying was blocked in this view.'); } };
 // Outside Claude the browser can save the file directly.
@@ -1115,18 +1064,20 @@ function setMode(m) {
   $('cam').setAttribute('aria-pressed', m === 'cam'); $('demo').setAttribute('aria-pressed', m === 'demo'); $('fileL').classList.toggle('on', m === 'file');
   stage.classList.toggle('live', m === 'cam' && innerWidth < 700);
   sim.hidden = m !== 'demo'; video.hidden = m === 'demo';
-  quad = (m === 'demo' ? DEMO_Q : store.get('frame', START_Q)).map(p => ({ ...p }));
-  view = m === 'demo' ? { k: 1, x: .5, y: .5 } : { k: 1, x: .5, y: .5, ...(m === 'cam' ? {} : store.get('view', {})) }; // the camera always starts with the widest view
-  sel = 'none'; follower = null; want = null;
+  quad = DEMO_Q.map(p => ({ ...p }));
+  view = { k: 1, x: .5, y: .5 };
+  sel = 'none'; follower = null; want = null; camStopped = false;
   $('bin').getContext('2d').clearRect(0, 0, 9999, 9999); // no leftovers from the previous picture
   fresh(); frame(); show(); draw();
 }
-$('demo').onclick = () => { setMode('demo'); prefill(); msg('Demo scale, swaying like a phone in your hand. The frame follows the number.'); };
+const toTop = () => scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+const startDemo = text => { setMode('demo'); prefill(); msg(text); };
+$('demo').onclick = () => { startDemo('Demo scale, swaying like a phone in your hand. The frame follows the number.'); toTop(); };
 const openCamera = () => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { ideal: 4 / 3 } } }); // 4:3 is the full sensor; 16:9 cuts off a quarter of it
 // Phones stop the camera when the screen locks or another app takes it. Bring the picture back without a reload.
-let movedAt = 0, reviving = false;
+let movedAt = 0, reviving = false, opening = false, camStopped = false;
 async function revive() {
-  if (reviving || document.hidden || mode !== 'cam') return;
+  if (reviving || opening || document.hidden || mode !== 'cam') return;
   reviving = true;
   try {
     const track = stream?.getVideoTracks()[0];
@@ -1136,29 +1087,40 @@ async function revive() {
       stream?.getTracks().forEach(t => t.stop()); stream = s; video.srcObject = s;
     }
     await video.play();
-    if (camStopped) { camStopped = false; msg(''); }
-  } catch { camStopped = true; msg('The camera stopped. Tap Live camera twice to start it again.'); }
+    if (camStopped) { camStopped = false; msg(sel === 'none' ? 'Tap the weight on your scale.' : ''); }
+  } catch { camStopped = true; msg('The camera stopped. Tap here to start it again.'); }
   finally { reviving = false; movedAt = performance.now(); }
 }
-let camStopped = false;
-$('cam').onclick = async () => {
-  if (mode === 'cam') { setMode('demo'); prefill(); msg('Camera off. This is the demo scale again.'); return; }
-  sound();
+// The page opens with the camera. Without one it shows the demo and says why.
+async function startCamera() {
+  if (opening) return;
+  opening = true;
   try {
-    if (!navigator.mediaDevices?.getUserMedia) throw { name: 'NotAllowedError' };
-    const s = await openCamera();
-    setMode('cam'); movedAt = performance.now(); camStopped = false; stream = s; video.removeAttribute('src'); video.srcObject = s; await video.play(); keepAwake();
-    msg('Tap the weight on your scale. Pinch to zoom in if the digits are small.');
+    if (mode !== 'cam') setMode('cam');
+    // A picture that is only paused has to be resumed right at the tap.
+    if (stream?.getVideoTracks()[0]?.readyState === 'live' && video.paused) await video.play().catch(() => {});
+    if (!stream || video.paused || camStopped) {
+      if (!stream) msg('Allow the camera to begin.');
+      if (!navigator.mediaDevices?.getUserMedia) throw { name: 'NotAllowedError' };
+      const s = await openCamera();
+      if (mode !== 'cam') { s.getTracks().forEach(t => t.stop()); return; }
+      stream?.getTracks().forEach(t => t.stop()); stream = s; video.removeAttribute('src'); video.srcObject = s;
+      try { await video.play(); } catch { if (mode === 'cam') { camStopped = true; msg('Tap here to start the camera.'); } return; }
+    }
+    camStopped = false; keepAwake();
+    msg(sel === 'none' ? 'Tap the weight on your scale. Pinch to zoom in if the digits are small.' : '');
   } catch (e) {
-    msg(e?.name === 'NotFoundError' ? 'No camera found on this device. You can use a recorded video.'
-      : e?.name === 'NotReadableError' ? 'Another app is using the camera. Close it and try again.'
-      : window.claude ? 'The camera is not available here. Open this page in Safari or Chrome instead of the Claude app, or film the scale and tap Use a video.'
-      : 'The camera is not available. Allow it for this site and open the page from an https address, or film the scale and tap Use a video.');
-  }
-};
+    if (mode !== 'cam') return;
+    startDemo(e?.name === 'NotFoundError' ? 'No camera found on this device, so this is a demo. You can use a recorded video, at the bottom of the page.'
+      : e?.name === 'NotReadableError' ? 'Another app is using the camera, so this is a demo. Close that app, then tap Live camera at the bottom of the page.'
+      : window.claude ? 'The camera is not available here, so this is a demo. Open this page in Safari or Chrome instead of the Claude app, or film the scale and tap Use a video at the bottom.'
+      : 'The camera is not allowed, so this is a demo. Allow it for this site, then tap Live camera at the bottom of the page.');
+  } finally { opening = false; movedAt = performance.now(); }
+}
+$('cam').onclick = () => { startCamera(); toTop(); };
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
-  setMode('file'); video.srcObject = null; fileUrl = URL.createObjectURL(f); video.src = fileUrl; video.loop = false;
+  setMode('file'); toTop(); video.srcObject = null; fileUrl = URL.createObjectURL(f); video.src = fileUrl; video.loop = false;
   msg('Tap the weight in the video. Pinch to zoom in if the digits are small.');
   try { await video.play(); } catch { if (mode === 'file') msg('This video could not be played in this browser.'); }
 };
@@ -1173,11 +1135,10 @@ function tick(ts) {
     demoT += Math.max(0, Math.min(.3, (ts - demoAt) / 1000)); demoAt = ts; now = demoT;
     if (demoT > 160) { swayFrom -= demoT; demoT = now = 0; fresh(); }
     drawDemo(demoWeight(demoT), demoT - swayFrom); follow(now);
-  } else if (live) {
+  } else if (mode === 'cam') now = ts / 1000;
+  if (mode !== 'demo' && live) {
     // For a recording, time comes from the video itself.
-    const t = mode === 'file' ? video.currentTime : ts / 1000;
-    if (mode === 'file' && t < now - .5) { now = t; fresh(); }
-    now = t;
+    if (mode === 'file') { const t = video.currentTime; if (t < now - .5) { now = t; fresh(); } now = t; }
     if (video.currentTime !== shown) { shown = video.currentTime; if (stream?.getVideoTracks()[0]?.readyState !== 'ended') movedAt = ts; follow(now); }
   }
   if (mode === 'cam' && stream?.getVideoTracks()[0]?.readyState === 'ended') movedAt = Math.min(movedAt, ts - 1500);
@@ -1196,15 +1157,15 @@ function tick(ts) {
 function prefill() {
   now = 0; drawDemo(demoWeight(0), 0);
   const c = centre(), b = SegReader.locate(sim, 960, 720, c.x * 960, c.y * 720, 54, 1);
-  if (b) { follower = new SegReader.Follower(b, 0); sel = 'follow'; } else sel = 'hand';
+  if (b) { follower = new SegReader.Follower(b, 0); sel = 'follow'; }
   for (; now < 64; now += POURS.some(([a, b]) => now > a - 1 && now < b + 1) ? .2 : .6) { drawDemo(demoWeight(now), 0); follower && (follower.t = follower.seen = follower.good = now); readFrame(now); }
   demoT = swayFrom = now; demoAt = performance.now(); show(); draw();
 }
 
-setMode('demo'); prefill();
+setMode('cam'); startCamera();
 const ro = new ResizeObserver(() => { frame(); draw(); }); ro.observe(stage); ro.observe($('wt'));
 requestAnimationFrame(tick);
-window.__scale = { get state() { return { mode, raw, offset, now, run, quad, view, dec: places() }; }, setQuad(q) { quad = q; sel = 'hand'; follower = null; frame(); }, get sel() { return sel; }, get follower() { return follower; }, get stream() { return stream; }, truth: demoWeight };
+window.__scale = { get state() { return { mode, raw, offset, now, run, quad, view, dec: places() }; }, get sel() { return sel; }, get follower() { return follower; }, get stream() { return stream; }, truth: demoWeight };
 }
 </script>
 </body>
