@@ -52,8 +52,10 @@ main{display:block}
 #charts svg{display:block;width:100%;touch-action:pan-y}#wt{height:clamp(200px,30vw,300px)}#fl{height:130px;margin-bottom:14px}
 svg text{fill:var(--soft);font:14px Barlow,system-ui,sans-serif}
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.row p{color:var(--soft);font-size:15px}
+#about{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 20px;margin-bottom:24px}#about label{display:grid;gap:4px;font-size:15px;line-height:20px;align-content:start}
+#about input,#about textarea{width:100%;font:400 16px/1.4 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;resize:vertical}#about ::placeholder{color:var(--soft);opacity:.8}
 #past{padding-block:0 24px}#brews{list-style:none;margin:0 0 12px;padding:0}#brews li{display:flex;border-bottom:1px solid var(--line)}
-#brews button{border:0;border-radius:0;min-height:52px;background:transparent}#brews .open{flex:1;display:grid;grid-template-columns:1.5fr 1fr .7fr;gap:8px;text-align:left;justify-content:stretch;padding:0 4px;font-variant-numeric:tabular-nums}#brews .open[aria-pressed=true]{background:var(--tint)}#brews .open b{font-weight:600}#brews .del{color:var(--soft);padding:0 8px 0 12px;font-size:15px}#brews .none{padding:4px 0 8px;border:0;color:var(--soft)}
+#brews button{border:0;border-radius:0;min-height:52px;background:transparent}#brews .open{flex:1;display:grid;grid-template-columns:1.5fr 1fr .7fr;gap:8px;text-align:left;justify-content:stretch;padding:0 4px;font-variant-numeric:tabular-nums}#brews .open[aria-pressed=true]{background:var(--tint)}#brews .open b{font-weight:600}#brews .open{padding-block:8px;line-height:1.35}#brews small{display:block;font-size:14px;color:var(--soft);font-weight:400}#brews .note{grid-column:1/-1;font-size:15px;color:var(--soft);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#brews .who{overflow-wrap:anywhere}#brews .del{color:var(--soft);padding:0 8px 0 12px;font-size:15px}#brews .none{padding:4px 0 8px;border:0;color:var(--soft)}
 #help{padding-block:22px 40px;border-top:1px solid var(--line)}
 #help ul{margin:10px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px 32px}#help b{display:block}
 @media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}#out{gap:12px}.figs b{font-size:28px}.src{width:100%}.src>*{flex:1;padding:0 8px;white-space:nowrap}}
@@ -86,6 +88,10 @@ svg text{fill:var(--soft);font:14px Barlow,system-ui,sans-serif}
   <label class="c" for="auto"><input id="auto" type="checkbox">Start when pouring begins</label>
 </div></section>
 <section id="charts">
+  <div id="about" hidden>
+    <label for="name">Name<input id="name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Ethiopia V60"></label>
+    <label for="notes">Notes<textarea id="notes" rows="2" maxlength="2000" placeholder="Grind, water, taste"></textarea></label>
+  </div>
   <div class="ch"><h2 id="wtT">Weight, g</h2><span id="tip"></span></div>
   <svg id="wt" role="img" aria-label="Weight over brew time"></svg>
   <div class="ch"><h2>Flow, g/s</h2></div>
@@ -664,15 +670,64 @@ const SegReader = (() => {
     return all ? { ...best, ...all } : best;
   }
 
+  /* What the display and its surroundings look like, as a small grey picture in steps of an eighth of a digit. A glass
+     on the scale throws moving glints and mirror images, but the panel, the icons and the digits keep their place among themselves. */
+  const PW = 60, PH = 36, PM = 10, CELL = .125;
+  function patch(src, sw, sh, x, y, H, a, margin) {
+    const w = PW + 2 * margin, h = PH + 2 * margin, k = 1 / (CELL * H), c = Math.cos(a), s = Math.sin(a), R = Math.hypot(w, h) / 2 / k;
+    const x0 = Math.max(0, Math.floor(x - R)), y0 = Math.max(0, Math.floor(y - R)), x1 = Math.min(sw, Math.ceil(x + R)), y1 = Math.min(sh, Math.ceil(y + R));
+    if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+    find.width = w; find.height = h; fc.imageSmoothingQuality = 'high';
+    fc.setTransform(k * c, -k * s, k * s, k * c, w / 2 - k * (x * c + y * s), h / 2 - k * (y * c - x * s));
+    fc.drawImage(src, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    const px = fc.getImageData(0, 0, w, h).data, v = new Float32Array(w * h);
+    // Beyond the edge of the picture there is nothing to compare, so it takes the average grey.
+    let sum = 0, inside = 0;
+    for (let i = 0; i < v.length; i++) if (px[i * 4 + 3] > 250) { sum += v[i] = Math.sqrt(px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]); inside++; }
+    if (inside < v.length * .3) return null;
+    for (let i = 0; i < v.length; i++) if (px[i * 4 + 3] <= 250) v[i] = sum / inside;
+    return v;
+  }
+  // The remembered picture hangs on the right end of the number, because the left end moves as digits come and go.
+  const hub = b => { const d = b.W / 2 - 1.3 * b.H; return { x: b.x + Math.cos(b.a) * d, y: b.y + Math.sin(b.a) * d }; };
+  const around = (src, sw, sh, b, margin) => { const h = hub(b); return patch(src, sw, sh, h.x, h.y, b.H, b.a, margin); };
+  // Where the remembered picture fits best inside a larger one: shift in steps, and how well it fits, up to 1.
+  function fit(tpl, big) {
+    const w = PW + 2 * PM, n = PW * PH; let mt = 0, vt = 0;
+    for (const e of tpl) mt += e; mt /= n; for (const e of tpl) vt += (e - mt) ** 2;
+    let best = { score: -1, dx: 0, dy: 0 };
+    const at = (dx, dy) => {
+      let s = 0, q = 0, c = 0;
+      for (let y = 0; y < PH; y++) for (let x = 0, i = (y + PM + dy) * w + PM + dx, j = y * PW; x < PW; x++, i++, j++) { const e = big[i]; s += e; q += e * e; c += e * tpl[j]; }
+      return (c - s * mt) / Math.sqrt(Math.max(1e-6, vt * (q - s * s / n)));
+    };
+    const tryAt = (dx, dy) => { const f = at(dx, dy); if (f > best.score) best = { score: f, dx, dy }; };
+    for (let dy = -PM; dy <= PM; dy += 2) for (let dx = -PM; dx <= PM; dx += 2) tryAt(dx, dy);
+    const { dx, dy } = best;
+    for (let e = -1; e <= 1; e++) for (let d = -1; d <= 1; d++) if ((d || e) && Math.abs(dx + d) <= PM && Math.abs(dy + e) <= PM) tryAt(dx + d, dy + e);
+    return best;
+  }
+
   // Follows a box from frame to frame and copes with short losses.
   class Follower {
-    constructor(box, t) { this.b = { ...box }; this.sign = box.sign; this.vx = this.vy = 0; this.seen = this.t = this.good = t; this.queue = null; this.dot = false; }
+    constructor(box, t) { this.b = { ...box }; this.sign = box.sign; this.vx = this.vy = 0; this.seen = this.t = this.good = t; this.queue = null; this.dot = false; this.look = this.now = null; this.sure = 0; this.decs = {}; }
     get lost() { return this.t - this.seen; }
     step(src, sw, sh, t) {
+      const ok = this.move(src, sw, sh, t);
+      // Only a frame in which the digits themselves were found may renew the memory, or small errors would add up.
+      this.now = ok === 'digits' ? around(src, sw, sh, this.b, 0) : null;
+      return !!ok;
+    }
+    move(src, sw, sh, t) {
       const b = this.b, dt = Math.min(.2, Math.max(.001, t - this.t)), gone = t - this.seen;
       this.t = t;
       const px = b.x + (gone < .3 ? this.vx * dt : 0), py = b.y + (gone < .3 ? this.vy * dt : 0);
       const n = cluster(src, sw, sh, px, py, b.H, this.sign, 1.2 + Math.min(1.5, gone * 2), b);
+      // Where the surroundings say the number is.
+      const big = this.look && around(src, sw, sh, { ...b, x: px, y: py }, PM), f = big ? fit(this.look, big) : null;
+      this.sure = f ? f.score : 0;
+      let spot = null;
+      if (this.sure > .55) { const c = Math.cos(b.a) * CELL * b.H, s = Math.sin(b.a) * CELL * b.H; spot = { x: px + f.dx * c - f.dy * s, y: py + f.dx * s + f.dy * c }; }
       const right = q => ({ x: q.x + Math.cos(q.a) * q.W / 2, y: q.y + Math.sin(q.a) * q.W / 2 });
       // A sudden change of colour means this is another display, such as a red timer.
       if (n && sameHue(n.rgb, b.rgb)) {
@@ -687,7 +742,8 @@ const SegReader = (() => {
         // Only something from the middle: neither end fits, so this frame says nothing about where the number is.
         const scrap = n.W < b.W - .5 * b.H && end < -.5 * b.H;
         const off = Math.hypot(p.x - q.x, p.y - q.y) / b.H, size = n.H / b.H;
-        if (!scrap && off < 1.6 + Math.min(2, gone * 3) && size > .6 && size < 1.6 && n.W < b.W + 2.2 * b.H) {
+        const place = spot && right({ ...b, ...spot }), whole = size > .8 && size < 1.25 && Math.abs(n.W - b.W) < .4 * b.H, stray = place && Math.hypot(place.x - q.x, place.y - q.y) > (whole ? .9 : .45) * b.H;
+        if (!scrap && !stray && off < (this.look && gone < .6 ? .8 : 1.6 + Math.min(2, gone * 3)) && size > .6 && size < 1.6 && n.W < b.W + 2.2 * b.H) {
           const moved = right(b);
           this.vx = this.vx * .5 + (q.x - moved.x) / Math.max(dt, gone) * .5; this.vy = this.vy * .5 + (q.y - moved.y) / Math.max(dt, gone) * .5;
           // Fewer digits than before: they may be back in a moment, so size and angle wait and the width gives way slowly.
@@ -696,14 +752,20 @@ const SegReader = (() => {
           // Keep the right end where it was found and let width and tilt settle smoothly.
           b.x = q.x - Math.cos(b.a) * b.W / 2; b.y = q.y - Math.sin(b.a) * b.W / 2;
           b.rgb = n.rgb.map((e, i) => b.rgb ? b.rgb[i] * .95 + e * .05 : e);
-          this.seen = t; return true;
+          this.seen = t; return 'digits';
         }
+      }
+      // The digits are disturbed, but the surroundings still show where they are.
+      if (spot) {
+        const dtm = Math.max(dt, gone);
+        this.vx = this.vx * .5 + (spot.x - b.x) / dtm * .5; this.vy = this.vy * .5 + (spot.y - b.y) / dtm * .5;
+        b.x = spot.x; b.y = spot.y; this.seen = t; return true;
       }
       if (gone < .3) { b.x = px; b.y = py; }
       return false;
     }
     // Out of sight, or on something that cannot be read: time to search the whole picture again.
-    get stuck() { return this.t - this.seen > .8 || this.t - this.good > 2.5; }
+    get stuck() { return this.t - this.seen > .8 || this.t - this.good > (this.sure > .7 ? 6 : 2.5); }
     /* Look for the number in the whole picture, a few places per call so the picture stays smooth. Only a readable
        number of the same colour counts, with a decimal point if there was one, so that the timer beside the weight
        is not picked up instead. */
@@ -731,13 +793,17 @@ const SegReader = (() => {
         if (all) ({ r, ...n } = all);
         if (!r.ok || r.conf < .45 || r.digits.length < (this.dot ? 2 : 1) || (this.dot && r.dec === null)) continue;
         ({ r, ...n } = rightWay(src, sw, sh, n, this.sign, r));
-        Object.assign(b, n); this.vx = this.vy = 0; this.seen = this.good = this.dotAt = this.t; this.queue = null;
+        // A mirror image in a glass can be readable too, but its surroundings are not those of the display. After a while anything goes.
+        if (this.look && this.t - this.good < 6) { const big = around(src, sw, sh, n, PM); if (!big || fit(this.look, big).score < .4) continue; }
+        Object.assign(b, n); this.vx = this.vy = 0; this.seen = this.good = this.dotAt = this.t; this.queue = this.look = null; this.proven = false;
         return true;
       }
       return false;
     }
     // Call with each reading. True when the frame sat on half of the digits and has been put right, so the reading is void.
     slipped(src, sw, sh, r) {
+      // Once real digits have been read here, size and direction are right, and odd readings come from reflections.
+      if (this.proven) return false;
       // Unreadable, or no decimal point yet: see whether it makes more sense the other way round.
       if ((!r.ok || (!this.dot && r.dec === null)) && this.t - (this.flipAt ?? -9) > .5) {
         this.flipAt = this.t;
@@ -757,8 +823,22 @@ const SegReader = (() => {
       if (!r.ok) return false;
       if (r.dec !== null) { this.dot = true; this.dotAt = this.t; }
       if (this.dot && r.digits.length < 4 && this.t - (this.dotAt ?? this.t) > 1) return false;
+      // The point does not wander. A new place for it has to hold for a while, as on scales that switch range.
+      if (r.dec !== null) {
+        const d = this.decs, top = Object.keys(d).sort((a, b) => d[b] - d[a])[0];
+        for (const k in d) d[k] *= .97;
+        d[r.dec] = (d[r.dec] || 0) + 1;
+        if (top !== undefined && +top !== r.dec && d[top] > d[r.dec]) return false;
+      }
+      // So does a minus sign: a stray streak in front of the number is not one.
+      if (!r.neg) this.negAt = null;
+      else if (this.t - (this.negAt ??= this.t) < 1) return false;
+      if (r.conf > .6 && r.digits.length > 1 && /[^1]/.test(r.digits)) this.proven = true;
+      if (r.conf > .6 && this.now) this.look = this.now;
       this.good = this.t; return true;
     }
+    // The view changed on purpose, such as another lens.
+    forget() { this.look = null; }
     corners() { return corners(this.b); }
   }
 
@@ -766,7 +846,7 @@ const SegReader = (() => {
      and only believes a jump faster than pouring once it has been seen several frames in a row. */
   class Tracker {
     constructor() { this.reset(); }
-    reset() { this.votes = {}; this.blank = 0; this.value = null; this.t = 0; this.pend = []; }
+    reset() { this.digits = ''; this.thin = null; this.votes = {}; this.blank = 0; this.value = null; this.t = 0; this.pend = []; }
     // A missed point is far more common than an invented one, so a few sightings outweigh many blanks.
     decimals(fixed) {
       if (fixed !== 'auto') return +fixed;
@@ -779,7 +859,10 @@ const SegReader = (() => {
       if (r.dec === null) this.blank = Math.min(200, this.blank + r.conf);
       else { for (const k in this.votes) this.votes[k] *= .985; this.votes[r.dec] = (this.votes[r.dec] || 0) + r.conf; }
       const v = (r.neg ? -1 : 1) * +r.digits / 10 ** this.decimals(fixed);
-      const accept = jump => { this.value = v; this.t = t; this.pend = []; return { value: v, jump }; };
+      // The same number with a digit missing: most likely a reflection hides it. Believed only if it stays that way.
+      const missing = () => { if (r.digits.length >= this.digits.length) return false; let i = 0; for (const c of this.digits) if (c === r.digits[i]) i++; return i === r.digits.length; };
+      if (this.value !== null && missing()) { if (t - (this.thin ??= t) < 2.5) return null; } else this.thin = null;
+      const accept = jump => { this.digits = r.digits; this.value = v; this.t = t; this.pend = []; return { value: v, jump }; };
       // Small steps are believed at once. Anything larger, such as an 8 mistaken for a 0,
       // has to be confirmed by the readings around it; a jump no pour could make needs one more.
       const dv = v - this.value, dt = Math.min(1.5, Math.max(0, t - this.t));
@@ -1070,7 +1153,8 @@ function flows(pts) {
 }
 
 /* ---------- past brews, kept in this browser ----------
-   Each is {i: id, a: start, d: seconds, p: [time step, weight step, ...]} in hundredths, at most five readings a second. */
+   Each is {i: id, a: start, d: seconds, p: [time step, weight step, ...]} in hundredths, at most five readings a second,
+   and, once written, n: name and t: notes. Brews saved before names existed simply lack those two. */
 const KEY = 'ccs-brews';
 let past = null, all = false, sure = null, full = false;
 const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -1089,10 +1173,32 @@ function keepBrew() {
     const T = Math.round(q.t * 100), W = Math.round(q.w * 100); p.push(T - t, W - w); t = T; w = W; last = q.t;
   });
   run.saved = run.pts.length;
-  putBrews([{ i: run.id, a: Math.round(run.at), d: Math.round(run.end || end), p }, ...brews().filter(b => b.i !== run.id)]);
+  writeAbout();
+  const list = brews(), was = list.find(b => b.i === run.id);
+  putBrews([{ ...(was?.n && { n: was.n }), ...(was?.t && { t: was.t }), i: run.id, a: Math.round(run.at), d: Math.round(run.end || end), p }, ...list.filter(b => b.i !== run.id)]);
 }
+// Name and notes belong to the brew on the charts: one opened from the list, or the one that just stopped.
+let subject = null, typed = 0;
+function about() {
+  const id = past ? past.id : run?.end && run.saved ? run.id : null, b = id === null ? null : brews().find(q => q.i === id);
+  $('about').hidden = !b;
+  if ((b ? id : null) === subject) return;
+  writeAbout(); subject = b ? id : null;
+  $('name').value = b?.n || ''; $('notes').value = b?.t || '';
+}
+function writeAbout() {
+  clearTimeout(typed); typed = 0;
+  if (subject === null) return;
+  const list = brews(), b = list.find(q => q.i === subject), n = $('name').value.trim(), t = $('notes').value.trim();
+  if (!b || ((b.n || '') === n && (b.t || '') === t)) return;
+  if (n) b.n = n; else delete b.n;
+  if (t) b.t = t; else delete b.t;
+  putBrews(list);
+}
+for (const id of ['name', 'notes']) { $(id).addEventListener('input', () => { clearTimeout(typed); typed = setTimeout(writeAbout, 400); }); $(id).addEventListener('change', writeAbout); }
 function unpack(b) { let t = 0, w = 0; const pts = []; for (let i = 0; i + 1 < b.p.length; i += 2) pts.push({ t: (t += b.p[i]) / 100, w: (w += b.p[i + 1]) / 100 }); return { id: b.i, at: b.a, pts }; }
 function listBrews() {
+  about();
   const list = brews(), ul = $('brews'); let size = 0;
   try { size = (localStorage.getItem(KEY) || '').length; } catch {}
   if (list.length) size += KEY.length;
@@ -1102,10 +1208,13 @@ function listBrews() {
   for (const b of all ? list : list.slice(0, 8)) {
     const li = document.createElement('li'), open = document.createElement('button'), del = document.createElement('button');
     const cell = (tag, text) => { const e = document.createElement(tag); e.textContent = text; open.append(e); };
-    cell('span', when(b.a)); cell('b', (b.p.reduce((s, v, i) => i % 2 ? s + v : s, 0) / 100).toFixed(1) + ' g'); cell('span', clock(b.d));
+    cell('span', b.n || when(b.a)); open.firstChild.className = 'who';
+    if (b.n) { const e = document.createElement('small'); e.textContent = when(b.a); open.firstChild.append(e); }
+    cell('b', (b.p.reduce((s, v, i) => i % 2 ? s + v : s, 0) / 100).toFixed(1) + ' g'); cell('span', clock(b.d));
+    if (b.t) { cell('span', b.t); open.lastChild.className = 'note'; }
     open.className = 'open'; open.setAttribute('aria-pressed', past?.id === b.i);
     open.onclick = () => { past = past?.id === b.i ? null : unpack(b); hover = null; note(''); listBrews(); draw(); if (past) $('charts').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); };
-    del.className = 'del'; del.textContent = sure === b.i ? 'Tap to confirm' : 'Delete'; del.setAttribute('aria-label', `${sure === b.i ? 'Confirm deleting' : 'Delete'} brew of ${when(b.a)}`);
+    del.className = 'del'; del.textContent = sure === b.i ? 'Tap to confirm' : 'Delete'; del.setAttribute('aria-label', `${sure === b.i ? 'Confirm deleting' : 'Delete'} brew ${b.n ? b.n + ', ' : 'of '}${when(b.a)}`);
     del.onclick = () => { if (sure !== b.i) { ask(b.i); return; } sure = null; if (past?.id === b.i) past = null; putBrews(brews().filter(q => q.i !== b.i)); draw(); };
     li.append(open, del); ul.append(li);
   }
@@ -1117,7 +1226,7 @@ let askT = 0;
 function ask(id) { sure = id; listBrews(); clearTimeout(askT); askT = setTimeout(() => { sure = null; listBrews(); }, 4000); }
 $('more').onclick = () => { all = !all; listBrews(); };
 $('wipe').onclick = () => { if (sure !== 'all') { ask('all'); return; } sure = null; past = null; putBrews([]); draw(); };
-addEventListener('pagehide', keepBrew); addEventListener('storage', e => { if (e.key === KEY) listBrews(); });
+addEventListener('pagehide', () => { writeAbout(); keepBrew(); }); addEventListener('storage', e => { if (e.key === KEY) listBrews(); });
 
 /* ---------- display ---------- */
 const clock = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -1137,7 +1246,7 @@ const nice = (max, n) => { const r = max / n, p = 10 ** Math.floor(Math.log10(r)
 let hover = null, geo = null;
 function draw() {
   const pts = (past || run)?.pts || [], fl = flows(pts), end = Math.max(30, (pts.at(-1)?.t || 0) * 1.04);
-  $('wtT').textContent = past ? `Weight, g, ${when(past.at)}` : 'Weight, g';
+  $('wtT').textContent = past ? `Weight, g, ${when(past.at)}` : 'Weight, g'; // the name stands in its own field above
   const L = 40, R = 14, chart = (svg, data, max, foot) => {
     const W = svg.clientWidth, H = svg.clientHeight, B = foot ? 24 : 8, X = t => L + t / end * (W - L - R), Y = v => H - B - v / max * (H - B - 16);
     const st = nice(max, svg.id === 'fl' ? 2 : 4), tt = [5, 10, 15, 30, 60, 120, 300].find(k => end / k <= W / 75) || 600; let s = '';
@@ -1169,11 +1278,12 @@ for (const id of ['wt', 'fl']) {
 const note = s => { $('note').textContent = s; }, msg = s => { $('msg').textContent = s; $('msg').hidden = !s; };
 
 /* ---------- controls ---------- */
-function clear() { keepBrew(); past = null; run = null; recent = []; hover = null; note(''); }
+function clear() { keepBrew(); past = null; run = null; listBrews(); recent = []; hover = null; note(''); }
 function fresh() { clear(); offset = 0; raw = null; lastGood = now; memo = {}; misses = 0; if (follower) follower.t = follower.seen = follower.good = now; tracker.reset(); }
 $('go').onclick = () => { if (!run) begin(now, raw === null ? [] : [{ t: now, w: raw - offset }]); else if (run.end) clear(); else stop(now - run.t0); show(); draw(); };
 $('zero').onclick = () => { if (raw === null) return; const d = raw - offset; offset = raw; for (const p of recent) p.w -= d; if (run && !run.end) run.base -= d; show(); };
 $('reset').onclick = () => { if (mode === 'demo') { swayFrom -= demoT; demoT = now = 0; } if (mode === 'file') { video.currentTime = 0; video.play(); now = 0; } fresh(); show(); draw(); };
+const label = () => { const s = $('about').hidden ? '' : $('name').value.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); return s && s + '-'; };
 const csv = () => 'time_s,weight_g,flow_g_per_s\n' + (past || run).pts.map((p, i, a) => { const n = a.filter(q => Math.abs(q.t - p.t) <= 1.25); return [p.t.toFixed(2), p.w.toFixed(2), slope(n, p.t + 1.25, 2.5).toFixed(2)].join(); }).join('\n');
 $('copy').onclick = async () => { if (!(past || run)?.pts.length) return note('Nothing recorded yet.'); try { await navigator.clipboard.writeText(csv()); note(`Copied ${(past || run).pts.length} readings.`); } catch { note('Copying was blocked in this view.'); } };
 // Outside Claude the browser can save the file directly.
@@ -1183,12 +1293,12 @@ const saver = window.claude?.use ? window.claude.use('downloads') : Promise.reso
 saver.then(d => {
   if (!d) return;
   $('save').hidden = false;
-  $('save').onclick = async () => { if (!(past || run)?.pts.length) return note('Nothing recorded yet.'); const n = new Date((past || run).at), z = v => String(v).padStart(2, '0'); try { await d.save({ filename: `brew-${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}-${z(n.getHours())}${z(n.getMinutes())}.csv`, data: csv() }); note('Saved.'); } catch (e) { if (e?.code !== 'declined') note('Saving is not available here. Copy CSV still works.'); } };
+  $('save').onclick = async () => { if (!(past || run)?.pts.length) return note('Nothing recorded yet.'); const n = new Date((past || run).at), z = v => String(v).padStart(2, '0'); try { await d.save({ filename: `brew-${label()}${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}-${z(n.getHours())}${z(n.getMinutes())}.csv`, data: csv() }); note('Saved.'); } catch (e) { if (e?.code !== 'declined') note('Saving is not available here. Copy CSV still works.'); } };
 }).catch(() => {});
 
 let wake = null;
 const keepAwake = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch {} };
-document.addEventListener('visibilitychange', () => { if (document.hidden) keepBrew(); if (!document.hidden && mode === 'cam') { keepAwake(); movedAt = performance.now() - 1500; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { writeAbout(); keepBrew(); } if (!document.hidden && mode === 'cam') { keepAwake(); movedAt = performance.now() - 1500; } });
 
 let fileUrl = '';
 function setMode(m) {
@@ -1261,7 +1371,7 @@ async function setLens(to) {
     else {
       store.set('lens', lens); view = { k: 1, x: .5, y: .5 };
       // The same number is now smaller or larger around the middle of the picture.
-      if (follower) { const f = to === 'wide' ? wideZoom || .5 : 1 / (wideZoom || .5), b = follower.b, W = video.videoWidth / 2, H = video.videoHeight / 2; b.x = W + (b.x - W) * f; b.y = H + (b.y - H) * f; b.H *= f; b.W *= f; follower.vx = follower.vy = 0; follower.queue = null; }
+      if (follower) { const f = to === 'wide' ? wideZoom || .5 : 1 / (wideZoom || .5), b = follower.b, W = video.videoWidth / 2, H = video.videoHeight / 2; b.x = W + (b.x - W) * f; b.y = H + (b.y - H) * f; b.H *= f; b.W *= f; follower.vx = follower.vy = 0; follower.queue = null; follower.forget(); }
     }
   } catch { camStopped = true; msg('The camera stopped. Tap here to start it again.'); }
   finally { opening = false; movedAt = performance.now(); showLens(); frame(); }
