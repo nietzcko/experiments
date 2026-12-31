@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nietzcko · Experiments</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f7f7f7; --card: #fff; --ink: #222; --soft: #666; --link: #0066cc; --hover: #f0f6ff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181b; --card: #212428; --ink: #eceef0; --soft: #a3a9b0; --link: #7db8ff; --hover: #2a2f36; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); margin: 0; padding: 40px 20px; line-height: 1.4; }
+  main { max-width: 600px; margin: auto; }
+  h1 { margin: 0 0 24px; font-size: 28px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { margin-bottom: 12px; }
+  li a { display: block; padding: 14px 20px; border-radius: 8px; background: var(--card); box-shadow: 0 2px 6px rgba(0,0,0,.05); color: var(--soft); font-size: 15px; text-decoration: none; }
+  li a:hover { background: var(--hover); }
+  li a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  li strong { display: block; color: var(--link); font-size: 18px; font-weight: 500; }
+  .home { color: var(--soft); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Experiments</h1>
+  <!-- Newest first. New .html files show up by themselves; add a line here to give one a proper name and description. -->
+  <ul id="list">
+    <li><a href="coffeescaleocr.html"><strong>Camera coffee scale</strong>Reads a scale's display through the camera and tracks the weight</a></li>
+    <li><a href="xiloguess.html"><strong>Xiloguess</strong>Play a tune on the xylophone and guess the song (in Hungarian)</a></li>
+    <li><a href="darts.html"><strong>Darts Bajnokság</strong>Darts championship standings (in Hungarian)</a></li>
+    <li><a href="motiontrace.html"><strong>Motion Trace</strong>Draws the path you move your phone along in 3D</a></li>
+    <li><a href="ohmygod.html"><strong>Oh My God</strong>God sim</a></li>
+    <li><a href="duplo.html"><strong>Duplo Train Track Generator</strong>Makes closed-loop tracks from the pieces you own</a></li>
+    <li><a href="strum.html"><strong>Strum</strong>Virtual guitar for playing chords</a></li>
+    <li><a href="fx.html"><strong>Mic FX</strong>Shape your voice with live effects</a></li>
+    <li><a href="cross.html"><strong>Cross</strong>Cyclocross racing game</a></li>
+    <li><a href="peloton.html"><strong>Peloton</strong>Road cycling race game</a></li>
+  </ul>
+  <a class="home" href="/">All projects</a>
+</main>
+<script>
+// Match the list to the files in the repository. If GitHub can't be reached, the list above stays as it is.
+(async () => {
+  const res = await fetch('https://api.github.com/repos/nietzcko/experiments/contents/');
+  if (!res.ok) return;
+  const files = (await res.json()).map(f => f.name).filter(n => n.endsWith('.html') && n !== 'index.html');
+  const list = document.getElementById('list');
+  const listed = new Map([...list.children].map(li => [li.firstElementChild.getAttribute('href'), li]));
+  for (const [name, li] of listed) if (!files.includes(name)) li.remove();
+  for (const name of files) {
+    if (listed.has(name)) continue;
+    const a = document.createElement('a'), title = document.createElement('strong'), li = document.createElement('li');
+    a.href = encodeURIComponent(name);
+    title.textContent = name.slice(0, -5);
+    a.append(title); li.append(a); list.prepend(li);
+  }
+})().catch(() => {});
+</script>
+</body>
+</html>
