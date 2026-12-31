@@ -52,6 +52,8 @@ main{display:block}
 #charts svg{display:block;width:100%;touch-action:pan-y}#wt{height:clamp(200px,30vw,300px)}#fl{height:130px;margin-bottom:14px}
 svg text{fill:var(--soft);font:14px Barlow,system-ui,sans-serif}
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.row p{color:var(--soft);font-size:15px}
+#past{padding-block:0 24px}#brews{list-style:none;margin:0 0 12px;padding:0}#brews li{display:flex;border-bottom:1px solid var(--line)}
+#brews button{border:0;border-radius:0;min-height:52px;background:transparent}#brews .open{flex:1;display:grid;grid-template-columns:1.5fr 1fr .7fr;gap:8px;text-align:left;justify-content:stretch;padding:0 4px;font-variant-numeric:tabular-nums}#brews .open[aria-pressed=true]{background:var(--tint)}#brews .open b{font-weight:600}#brews .del{color:var(--soft);padding:0 8px 0 12px;font-size:15px}#brews .none{padding:4px 0 8px;border:0;color:var(--soft)}
 #help{padding-block:22px 40px;border-top:1px solid var(--line)}
 #help ul{margin:10px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px 32px}#help b{display:block}
 @media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}#out{gap:12px}.figs b{font-size:28px}.src{width:100%}.src>*{flex:1;padding:0 8px;white-space:nowrap}}
@@ -81,14 +83,19 @@ svg text{fill:var(--soft);font:14px Barlow,system-ui,sans-serif}
 <section id="set"><div>
   <label for="dec">Decimals on display<select id="dec"><option value="auto">Detect</option><option value="0">None (125)</option><option value="1">One (12.5)</option><option value="2">Two (1.25)</option></select></label>
   <label for="sign">Digits<select id="sign"><option value="light">Light on dark</option><option value="dark">Dark on light</option><option value="auto">Detect</option></select></label>
-  <label class="c" for="auto"><input id="auto" type="checkbox" checked>Start when pouring begins</label>
+  <label class="c" for="auto"><input id="auto" type="checkbox">Start when pouring begins</label>
 </div></section>
 <section id="charts">
-  <div class="ch"><h2>Weight, g</h2><span id="tip"></span></div>
+  <div class="ch"><h2 id="wtT">Weight, g</h2><span id="tip"></span></div>
   <svg id="wt" role="img" aria-label="Weight over brew time"></svg>
   <div class="ch"><h2>Flow, g/s</h2></div>
   <svg id="fl" role="img" aria-label="Flow rate over brew time"></svg>
   <div class="row"><button id="copy">Copy CSV</button><button id="save" hidden>Save CSV</button><p id="note" role="status"></p></div>
+</section>
+<section id="past">
+  <div class="ch"><h2>Past brews</h2><span id="used"></span></div>
+  <ul id="brews"></ul>
+  <div class="row"><button id="more" hidden>Show all</button><button id="wipe" hidden>Delete all</button></div>
 </section>
 <section id="help">
   <h2>Getting a steady reading</h2>
@@ -1019,7 +1026,7 @@ function accept(t, value, jump) {
     const poured = w - run.base;
     if (jump && prev && poured < prev.w - 15) { stop(prev.t); note('Stopped because the cup was lifted.'); return; }
     run.pts.push({ t: t - run.t0, w: poured });
-  } else if (!run && $('auto').checked && !jump) {
+  } else if (!run && (mode === 'demo' || $('auto').checked) && !jump) {
     // A pour is a steady rise over a second or so; a cup being put down is a jump.
     const old = recent.find(p => t - p.t <= 2.2), k = recent.length;
     if (old && k > 4 && t - old.t > .7 && w - old.w >= 1.2 && steadyRise(recent.filter(p => p.t >= old.t))) {
@@ -1042,8 +1049,8 @@ function steadyRise(pts) {
   return steps >= 4 && biggest <= total * .5;
 }
 // base: what the scale showed before the pour. The curve counts from it; the big number never does.
-function begin(t0, pts, base = 0) { run = { t0, base, pts: pts.map(p => ({ t: p.t - t0, w: p.w - base })), end: 0 }; }
-function stop(at) { if (run && !run.end) run.end = Math.max(.1, at); }
+function begin(t0, pts, base = 0) { if (past) { past = null; listBrews(); } run = { id: Date.now(), at: Date.now() - Math.max(0, now - t0) * 1000, demo: mode === 'demo', t0, base, pts: pts.map(p => ({ t: p.t - t0, w: p.w - base })), end: 0 }; }
+function stop(at) { if (run && !run.end) { run.end = Math.max(.1, at); keepBrew(); } }
 
 // Flow is the slope of a straight line fitted through the last couple of seconds.
 function slope(pts, t, span) {
@@ -1062,6 +1069,56 @@ function flows(pts) {
   return out;
 }
 
+/* ---------- past brews, kept in this browser ----------
+   Each is {i: id, a: start, d: seconds, p: [time step, weight step, ...]} in hundredths, at most five readings a second. */
+const KEY = 'ccs-brews';
+let past = null, all = false, sure = null, full = false;
+const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const brews = () => { try { const l = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(l) ? l.filter(b => b && Array.isArray(b.p)) : []; } catch { return []; } };
+function putBrews(list) {
+  try { list.length ? localStorage.setItem(KEY, JSON.stringify(list)) : localStorage.removeItem(KEY); full = false; } catch { full = true; }
+  listBrews();
+}
+// Called when a brew stops, is cleared, or the page goes away. Saving the same brew again replaces it.
+function keepBrew() {
+  if (!run || run.demo || run.pts.length < 3) return;
+  const end = run.pts.at(-1).t; if (end < 3 || run.saved === run.pts.length) return;
+  const p = []; let t = 0, w = 0, last = -1;
+  run.pts.forEach((q, i) => {
+    if (q.t - last < .19 && i < run.pts.length - 1) return;
+    const T = Math.round(q.t * 100), W = Math.round(q.w * 100); p.push(T - t, W - w); t = T; w = W; last = q.t;
+  });
+  run.saved = run.pts.length;
+  putBrews([{ i: run.id, a: Math.round(run.at), d: Math.round(run.end || end), p }, ...brews().filter(b => b.i !== run.id)]);
+}
+function unpack(b) { let t = 0, w = 0; const pts = []; for (let i = 0; i + 1 < b.p.length; i += 2) pts.push({ t: (t += b.p[i]) / 100, w: (w += b.p[i + 1]) / 100 }); return { id: b.i, at: b.a, pts }; }
+function listBrews() {
+  const list = brews(), ul = $('brews'); let size = 0;
+  try { size = (localStorage.getItem(KEY) || '').length; } catch {}
+  if (list.length) size += KEY.length;
+  $('used').textContent = full ? 'Could not save: the browser storage is full or blocked' : `${list.length} saved, ${(size / 1024).toFixed(1)} KB`;
+  ul.textContent = '';
+  if (!list.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Brews you stop are saved here, in this browser only.'; ul.append(li); }
+  for (const b of all ? list : list.slice(0, 8)) {
+    const li = document.createElement('li'), open = document.createElement('button'), del = document.createElement('button');
+    const cell = (tag, text) => { const e = document.createElement(tag); e.textContent = text; open.append(e); };
+    cell('span', when(b.a)); cell('b', (b.p.reduce((s, v, i) => i % 2 ? s + v : s, 0) / 100).toFixed(1) + ' g'); cell('span', clock(b.d));
+    open.className = 'open'; open.setAttribute('aria-pressed', past?.id === b.i);
+    open.onclick = () => { past = past?.id === b.i ? null : unpack(b); hover = null; note(''); listBrews(); draw(); if (past) $('charts').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); };
+    del.className = 'del'; del.textContent = sure === b.i ? 'Tap to confirm' : 'Delete'; del.setAttribute('aria-label', `${sure === b.i ? 'Confirm deleting' : 'Delete'} brew of ${when(b.a)}`);
+    del.onclick = () => { if (sure !== b.i) { ask(b.i); return; } sure = null; if (past?.id === b.i) past = null; putBrews(brews().filter(q => q.i !== b.i)); draw(); };
+    li.append(open, del); ul.append(li);
+  }
+  $('more').hidden = list.length <= 8; $('more').textContent = all ? 'Show fewer' : `Show all ${list.length}`;
+  $('wipe').hidden = list.length < 2; $('wipe').textContent = sure === 'all' ? 'Tap again to delete all' : 'Delete all';
+}
+// Deleting takes a second tap within a few seconds.
+let askT = 0;
+function ask(id) { sure = id; listBrews(); clearTimeout(askT); askT = setTimeout(() => { sure = null; listBrews(); }, 4000); }
+$('more').onclick = () => { all = !all; listBrews(); };
+$('wipe').onclick = () => { if (sure !== 'all') { ask('all'); return; } sure = null; past = null; putBrews([]); draw(); };
+addEventListener('pagehide', keepBrew); addEventListener('storage', e => { if (e.key === KEY) listBrews(); });
+
 /* ---------- display ---------- */
 const clock = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 let now = 0;
@@ -1079,7 +1136,8 @@ function show() {
 const nice = (max, n) => { const r = max / n, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(k => k * p).find(k => k >= r); };
 let hover = null, geo = null;
 function draw() {
-  const pts = run ? run.pts : [], fl = flows(pts), end = Math.max(30, (pts.at(-1)?.t || 0) * 1.04);
+  const pts = (past || run)?.pts || [], fl = flows(pts), end = Math.max(30, (pts.at(-1)?.t || 0) * 1.04);
+  $('wtT').textContent = past ? `Weight, g, ${when(past.at)}` : 'Weight, g';
   const L = 40, R = 14, chart = (svg, data, max, foot) => {
     const W = svg.clientWidth, H = svg.clientHeight, B = foot ? 24 : 8, X = t => L + t / end * (W - L - R), Y = v => H - B - v / max * (H - B - 16);
     const st = nice(max, svg.id === 'fl' ? 2 : 4), tt = [5, 10, 15, 30, 60, 120, 300].find(k => end / k <= W / 75) || 600; let s = '';
@@ -1111,13 +1169,13 @@ for (const id of ['wt', 'fl']) {
 const note = s => { $('note').textContent = s; }, msg = s => { $('msg').textContent = s; $('msg').hidden = !s; };
 
 /* ---------- controls ---------- */
-function clear() { run = null; recent = []; hover = null; note(''); }
+function clear() { keepBrew(); past = null; run = null; recent = []; hover = null; note(''); }
 function fresh() { clear(); offset = 0; raw = null; lastGood = now; memo = {}; misses = 0; if (follower) follower.t = follower.seen = follower.good = now; tracker.reset(); }
 $('go').onclick = () => { if (!run) begin(now, raw === null ? [] : [{ t: now, w: raw - offset }]); else if (run.end) clear(); else stop(now - run.t0); show(); draw(); };
 $('zero').onclick = () => { if (raw === null) return; const d = raw - offset; offset = raw; for (const p of recent) p.w -= d; if (run && !run.end) run.base -= d; show(); };
 $('reset').onclick = () => { if (mode === 'demo') { swayFrom -= demoT; demoT = now = 0; } if (mode === 'file') { video.currentTime = 0; video.play(); now = 0; } fresh(); show(); draw(); };
-const csv = () => 'time_s,weight_g,flow_g_per_s\n' + run.pts.map((p, i, a) => { const n = a.filter(q => Math.abs(q.t - p.t) <= 1.25); return [p.t.toFixed(2), p.w.toFixed(2), slope(n, p.t + 1.25, 2.5).toFixed(2)].join(); }).join('\n');
-$('copy').onclick = async () => { if (!run?.pts.length) return note('Nothing recorded yet.'); try { await navigator.clipboard.writeText(csv()); note(`Copied ${run.pts.length} readings.`); } catch { note('Copying was blocked in this view.'); } };
+const csv = () => 'time_s,weight_g,flow_g_per_s\n' + (past || run).pts.map((p, i, a) => { const n = a.filter(q => Math.abs(q.t - p.t) <= 1.25); return [p.t.toFixed(2), p.w.toFixed(2), slope(n, p.t + 1.25, 2.5).toFixed(2)].join(); }).join('\n');
+$('copy').onclick = async () => { if (!(past || run)?.pts.length) return note('Nothing recorded yet.'); try { await navigator.clipboard.writeText(csv()); note(`Copied ${(past || run).pts.length} readings.`); } catch { note('Copying was blocked in this view.'); } };
 // Outside Claude the browser can save the file directly.
 const saver = window.claude?.use ? window.claude.use('downloads') : Promise.resolve({ save: async ({ filename, data }) => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -1125,12 +1183,12 @@ const saver = window.claude?.use ? window.claude.use('downloads') : Promise.reso
 saver.then(d => {
   if (!d) return;
   $('save').hidden = false;
-  $('save').onclick = async () => { if (!run?.pts.length) return note('Nothing recorded yet.'); const n = new Date(), z = v => String(v).padStart(2, '0'); try { await d.save({ filename: `brew-${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}-${z(n.getHours())}${z(n.getMinutes())}.csv`, data: csv() }); note('Saved.'); } catch (e) { if (e?.code !== 'declined') note('Saving is not available here. Copy CSV still works.'); } };
+  $('save').onclick = async () => { if (!(past || run)?.pts.length) return note('Nothing recorded yet.'); const n = new Date((past || run).at), z = v => String(v).padStart(2, '0'); try { await d.save({ filename: `brew-${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}-${z(n.getHours())}${z(n.getMinutes())}.csv`, data: csv() }); note('Saved.'); } catch (e) { if (e?.code !== 'declined') note('Saving is not available here. Copy CSV still works.'); } };
 }).catch(() => {});
 
 let wake = null;
 const keepAwake = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch {} };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'cam') { keepAwake(); movedAt = performance.now() - 1500; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepBrew(); if (!document.hidden && mode === 'cam') { keepAwake(); movedAt = performance.now() - 1500; } });
 
 let fileUrl = '';
 function setMode(m) {
@@ -1297,7 +1355,7 @@ function prefill() {
   demoT = swayFrom = now; demoAt = performance.now(); show(); draw();
 }
 
-setMode('cam'); startCamera();
+setMode('cam'); listBrews(); startCamera();
 const ro = new ResizeObserver(() => { frame(); draw(); }); ro.observe(stage); ro.observe($('wt'));
 requestAnimationFrame(tick);
 window.__scale = { get state() { return { mode, raw, offset, now, run, quad, view, dec: places() }; }, get sel() { return sel; }, get follower() { return follower; }, get stream() { return stream; }, truth: demoWeight };
